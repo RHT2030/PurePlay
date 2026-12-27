@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PurePlay — Pure Playback on YouTube &amp; Streaming Sites</title>
+  <meta name="description" content="PurePlay is an open-source Manifest V3 extension featuring pre-playback YouTube ad blocking, dual-engine SponsorBlock + Chapter skipping, Focus mode, and PopShield in Aqua Prism Liquid Glass." />
+  <link rel="icon" type="image/png" href="icon48.png" />
+  <script>
+    (function () {
+      try {
+        var mode = localStorage.getItem('__pp_site_theme') || 'auto';
+        var resolved = (mode === 'light' || mode === 'dark')
+          ? mode
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.dataset.theme = resolved;
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <header class="nav-wrap">
+    <nav class="glass nav" aria-label="Main navigation">
+      <a href="#" class="nav-brand">
+        <img src="icon128.png" width="30" height="30" alt="PurePlay" class="nav-icon" />
+        <span>PurePlay</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#install">Install</a>
+        <a href="https://github.com/RHT2030/PurePlay" target="_blank" rel="noopener noreferrer">GitHub</a>
+      </div>
+
+      <div class="theme-switch" role="group" aria-label="Appearance theme">
+        <button type="button" class="theme-btn active" data-theme-mode="auto" title="Auto (System)">Auto</button>
+        <button type="button" class="theme-btn" data-theme-mode="light" title="Light Liquid Glass">Light</button>
+        <button type="button" class="theme-btn" data-theme-mode="dark" title="Dark Liquid Glass">Dark</button>
+      </div>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="pill-badge">Open Source · Manifest V3 · v4.0.0</div>
+        <h1>Pure playback.<br />Zero ads. Zero sponsors.</h1>
+        <p class="hero-sub">
+          Strips YouTube ads before the player even starts, skips sponsored segments using dual-engine SponsorBlock + Chapter detection, and blocks streaming click-popups — all wrapped in Aqua Prism Liquid Glass.
+        </p>
+
+        <div class="cta-row">
+          <a href="https://github.com/RHT2030/PurePlay/releases/latest/download/PurePlay-v4.0.0.zip" class="btn btn-primary">
+            Download PurePlay v4.0.0 (.zip)
+          </a>
+          <a href="https://github.com/RHT2030/PurePlay" target="_blank" rel="noopener noreferrer" class="btn btn-glass">
+            View on GitHub
+          </a>
+        </div>
+
+        <div class="trust-row">
+          <span>100% local</span>
+          <span>·</span>
+          <span>Zero telemetry</span>
+          <span>·</span>
+          <span>Chrome, Edge &amp; Brave</span>
+        </div>
+      </div>
+
+      <div class="glass preview-card" aria-label="Interactive Liquid Glass preview">
+        <div class="preview-head">
+          <div class="preview-brand">
+            <img src="icon128.png" width="32" height="32" alt="" />
+            <div>
+              <div class="preview-title">PurePlay</div>
+              <div class="preview-status"><span class="dot"></span>Protected</div>
+            </div>
+          </div>
+          <span class="preview-chip">Aqua Prism</span>
+        </div>
+
+        <div class="preview-hero">
+          <div class="preview-label">Time reclaimed</div>
+          <div class="preview-metric" id="demo-time">18m 42s</div>
+          <div class="preview-stats">
+            <div><strong>148</strong><span>Ads</span></div>
+            <div><strong>64</strong><span>Network</span></div>
+            <div><strong>29</strong><span>Sponsors</span></div>
+            <div><strong>41</strong><span>Popups</span></div>
+          </div>
+        </div>
+
+        <div class="preview-player">
+          <div class="preview-player-top">
+            <span>Timeline preview</span>
+            <span id="demo-seg-label">Sponsor · 5:30 – 6:45</span>
+          </div>
+          <div class="demo-scrubber">
+            <div class="demo-played"></div>
+            <div class="demo-seg seg-intro" data-desc="Intro · 0:00 – 0:32"></div>
+            <div class="demo-seg seg-sponsor" data-desc="Sponsor · 5:30 – 6:45"></div>
+            <div class="demo-seg seg-selfpromo" data-desc="Self-Promo · 14:10 – 14:52"></div>
+          </div>
+          <div class="demo-legend">
+            <span><i class="lg-dot" style="background:#00e5ff"></i>Intro</span>
+            <span><i class="lg-dot" style="background:#00e676"></i>Sponsor</span>
+            <span><i class="lg-dot" style="background:#ffd600"></i>Self-Promo</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <h2>Four layers of effortless protection</h2>
+      <div class="bento">
+        <article class="glass feature-card">
+          <h3>Pre-playback ad eradicator</h3>
+          <p>Intercepts YouTube player payloads, <code>fetch</code>, <code>XHR</code>, and 13 ad endpoints before playback begins — no ad flash and no auto-skip delay.</p>
+        </article>
+
+        <article class="glass feature-card">
+          <h3>Dual-engine SponsorBlock</h3>
+          <p>Combines privacy-preserving SHA-256 prefix SponsorBlock lookups with native YouTube Chapter detection and full-width colored scrubber markers.</p>
+        </article>
+
+        <article class="glass feature-card">
+          <h3>PopShield web guard</h3>
+          <p>Stops hijacked <code>window.open</code> popups, invisible clickjacking overlays, 26 popunder ad networks, and forced cross-site popup tabs on streaming sites.</p>
+        </article>
+
+        <article class="glass feature-card">
+          <h3>Zero-polling performance</h3>
+          <p>Precision single-shot timers, <code>&lt;ytd-popup-container&gt;</code> scoped DOM observers, subtree-pruned JSON traversal, and 1.5s debounced disk writes.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="install" class="section">
+      <h2>Install in 30 seconds</h2>
+      <div class="glass install-card">
+        <ol class="steps">
+          <li><strong>Download</strong> <code>PurePlay-v4.0.0.zip</code> using the button above.</li>
+          <li><strong>Unzip</strong> the archive into a permanent folder on your computer.</li>
+          <li>Open <code>chrome://extensions</code> (or <code>edge://extensions</code> / <code>brave://extensions</code>) and enable <strong>Developer mode</strong>.</li>
+          <li>Click <strong>Load unpacked</strong> and select the unzipped folder.</li>
+        </ol>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container footer">
+    <div class="glass footer-inner">
+      <span>Built by <a href="https://github.com/RHT2030" target="_blank" rel="noopener noreferrer"><strong>RHT2030</strong></a> · MIT License</span>
+      <div class="footer-links">
+        <a href="https://github.com/RHT2030/PurePlay" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/RHT2030/PurePlay/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="https://github.com/RHT2030/PurePlay/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

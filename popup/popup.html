@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PurePlay</title>
+  <script>
+    (function () {
+      try {
+        var mode = localStorage.getItem('__pp_theme') || 'auto';
+        var resolved = (mode === 'light' || mode === 'dark')
+          ? mode
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.dataset.theme = resolved;
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="ambient" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <div class="shell">
+    <header class="header">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="26" height="26" fill="none">
+            <defs>
+              <linearGradient id="ppDrop" x1="6" y1="4" x2="30" y2="33" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#e0f6ff" />
+                <stop offset="48%" stop-color="#38bdf8" />
+                <stop offset="100%" stop-color="#0284c7" />
+              </linearGradient>
+              <linearGradient id="ppRim" x1="7" y1="5" x2="29" y2="32" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ffffff" stop-opacity="0.95" />
+                <stop offset="55%" stop-color="#bae6fd" stop-opacity="0.6" />
+                <stop offset="100%" stop-color="#a5b4fc" stop-opacity="0.45" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M18 4.2C23.4 4.2 28.4 6.1 28.4 9.2C28.4 18.8 23.8 26.8 18 31.8C12.2 26.8 7.6 18.8 7.6 9.2C7.6 6.1 12.6 4.2 18 4.2Z"
+              fill="url(#ppDrop)"
+              stroke="url(#ppRim)"
+              stroke-width="1.35"
+            />
+            <path
+              d="M15 12.4L23 17L15 21.6V12.4Z"
+              fill="#ffffff"
+            />
+          </svg>
+        </div>
+        <div class="brand-meta">
+          <h1>PurePlay</h1>
+          <div class="status-row">
+            <span id="status-dot" class="status-dot active"></span>
+            <span id="status-pill" class="status-pill active">Protected</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div class="theme-switch" role="group" aria-label="Appearance theme">
+          <button type="button" id="btn-theme-auto" class="theme-btn active" data-theme-mode="auto" title="Auto (Match System)">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
+              <path d="M8 1.5l1.3 3.4L12.7 6 9.3 7.3 8 10.7 6.7 7.3 3.3 6l3.4-1.1L8 1.5zM12.6 10.4l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8z" fill="currentColor" />
+            </svg>
+          </button>
+          <button type="button" id="btn-theme-light" class="theme-btn" data-theme-mode="light" title="Light Liquid Glass">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
+              <circle cx="8" cy="8" r="3.1" fill="currentColor" />
+              <path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+            </svg>
+          </button>
+          <button type="button" id="btn-theme-dark" class="theme-btn" data-theme-mode="dark" title="Dark Liquid Glass">
+            <svg viewBox="0 0 16 16" width="12" height="12" fill="none" aria-hidden="true">
+              <path d="M13.3 9.9A5.4 5.4 0 0 1 6.1 2.7a5.5 5.5 0 1 0 7.2 7.2z" fill="currentColor" />
+            </svg>
+          </button>
+        </div>
+
+        <label class="switch" title="Master power toggle">
+          <input type="checkbox" id="toggle-enabled" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </header>
+
+    <section class="glass-card hero-card" aria-label="Time reclaimed and blocking summary">
+      <div class="hero-top">
+        <div>
+          <div class="hero-label">Time reclaimed</div>
+          <div class="hero-value" id="stat-time">0s</div>
+        </div>
+        <div class="hero-badge">PurePlay Shield</div>
+      </div>
+      <div class="hero-metrics">
+        <div class="metric">
+          <span class="metric-num" id="stat-payloads">0</span>
+          <span class="metric-name">Ads</span>
+        </div>
+        <div class="metric">
+          <span class="metric-num" id="stat-network">0</span>
+          <span class="metric-name">Network</span>
+        </div>
+        <div class="metric">
+          <span class="metric-num" id="stat-sponsors">0</span>
+          <span class="metric-name">Sponsors</span>
+        </div>
+        <div class="metric">
+          <span class="metric-num" id="stat-popups">0</span>
+          <span class="metric-name">Popups</span>
+        </div>
+      </div>
+    </section>
+
+    <div id="context-bar" class="glass-card context-bar hidden">
+      <div class="context-info">
+        <span id="context-label" class="context-label">Site</span>
+        <span id="context-name" class="context-name">—</span>
+      </div>
+      <div id="context-actions" class="context-actions"></div>
+    </div>
+
+    <nav class="glass-card tabs" role="tablist" aria-label="PurePlay sections">
+      <button type="button" class="tab-btn active" data-tab="shield" role="tab" aria-selected="true">Shield</button>
+      <button type="button" class="tab-btn" data-tab="sponsors" role="tab" aria-selected="false">Sponsors</button>
+      <button type="button" class="tab-btn" data-tab="popshield" role="tab" aria-selected="false">PopShield</button>
+      <button type="button" class="tab-btn" data-tab="focus" role="tab" aria-selected="false">Focus</button>
+    </nav>
+
+    <main id="panels-wrap" class="panels-wrap">
+      <!-- Shield Panel -->
+      <section class="panel active" id="panel-shield" role="tabpanel">
+        <div class="glass-card card">
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">Pre-playback ad stripper</div>
+              <div class="row-desc">Removes ad payloads before player init</div>
+            </div>
+            <label class="switch switch-sm">
+              <input type="checkbox" id="toggle-strip" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">Network ad blocker</div>
+              <div class="row-desc">Blocks YouTube ad &amp; tracking endpoints</div>
+            </div>
+            <label class="switch switch-sm">
+              <input type="checkbox" id="toggle-network" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">Page &amp; feed ad hiding</div>
+              <div class="row-desc">Hides promoted tiles &amp; banners</div>
+            </div>
+            <label class="switch switch-sm">
+              <input type="checkbox" id="toggle-cosmetic" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">SponsorBlock auto-skip</div>
+              <div class="row-desc">Dual-engine: SponsorBlock + YouTube chapters</div>
+            </div>
+            <label class="switch switch-sm">
+              <input type="checkbox" id="toggle-sponsorblock" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="sub-rows">
+            <label class="chip-toggle">
+              <input type="checkbox" id="toggle-sb-bar" checked />
+              <span>Color bar</span>
+            </label>
+            <label class="chip-toggle">
+              <input type="checkbox" id="toggle-sb-toast" checked />
+              <span>Toast</span>
+            </label>
+            <label class="chip-toggle">
+              <input type="checkbox" id="toggle-sb-chapters" checked />
+              <span>Chapters</span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sponsors Panel -->
+      <section class="panel" id="panel-sponsors" role="tabpanel">
+        <div id="live-segments-box" class="glass-card live-box hidden">
+          <div class="live-title">Current video segments</div>
+          <div id="live-segments-list" class="live-list"></div>
+        </div>
+        <div class="glass-card card" id="sponsor-categories-list"></div>
+      </section>
+
+      <!-- PopShield Panel -->
+      <section class="panel" id="panel-popshield" role="tabpanel">
+        <div class="glass-card card">
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">PopShield web guard</div>
+              <div class="row-desc">Stops streaming click-popups &amp; popunders</div>
+            </div>
+            <label class="switch switch-sm">
+              <input type="checkbox" id="toggle-ps-enabled" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">Protection mode</div>
+              <div class="row-desc">Strict blocks all cross-site popups</div>
+            </div>
+            <div class="seg-ctrl" role="group" aria-label="PopShield mode">
+              <button type="button" id="btn-mode-smart" class="seg-btn active">Smart</button>
+              <button type="button" id="btn-mode-strict" class="seg-btn">Strict</button>
+            </div>
+          </div>
+
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">Neutralize invisible overlays</div>
+              <div class="row-desc">Disarms transparent clickjacking traps</div>
+            </div>
+            <label class="switch switch-sm">
+              <input type="checkbox" id="toggle-ps-overlays" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">Block popunder ad networks</div>
+              <div class="row-desc">26 rules for PopAds, ExoClick, Adsterra…</div>
+            </div>
+            <label class="switch switch-sm">
+              <input type="checkbox" id="toggle-ps-dnr" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">Auto-close escaped tabs</div>
+              <div class="row-desc">Closes forced popup tabs &amp; restores focus</div>
+            </div>
+            <label class="switch switch-sm">
+              <input type="checkbox" id="toggle-ps-tabkiller" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div id="last-popup-box" class="glass-card allowlist-box hidden">
+          <div class="last-pop-row">
+            <div class="last-pop-info">
+              <div class="allowlist-title">Last blocked popup</div>
+              <div id="last-popup-url" class="last-pop-url">—</div>
+            </div>
+            <button type="button" id="btn-open-last-popup" class="ctx-pill">Open</button>
+          </div>
+        </div>
+
+        <div class="glass-card allowlist-box">
+          <div class="allowlist-title">Site rules (Strict / Allowed)</div>
+          <div id="ps-site-chips" class="allowlist-chips"></div>
+        </div>
+      </section>
+
+      <!-- Focus Panel -->
+      <section class="panel" id="panel-focus" role="tabpanel">
+        <div class="glass-card card">
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">Hide YouTube Shorts</div>
+              <div class="row-desc">Remove Shorts shelves &amp; sidebar tab</div>
+            </div>
+            <label class="switch switch-sm">
+              <input type="checkbox" id="toggle-shorts" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">Hide end-screen cards</div>
+              <div class="row-desc">Remove overlay cards over video endings</div>
+            </div>
+            <label class="switch switch-sm">
+              <input type="checkbox" id="toggle-endcards" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">Zen watch mode <span class="kbd">Alt+Z</span></div>
+              <div class="row-desc">Hide comments &amp; sidebar, center video</div>
+            </div>
+            <label class="switch switch-sm">
+              <input type="checkbox" id="toggle-zen" />
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="row">
+            <div class="row-info">
+              <div class="row-title">Prevent idle pause</div>
+              <div class="row-desc">Stop "Video paused. Continue watching?"</div>
+            </div>
+            <label class="switch switch-sm">
+              <input type="checkbox" id="toggle-idle" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <div class="glass-card allowlist-box">
+          <div class="allowlist-title">Allowlisted YouTube channels</div>
+          <div id="allowlist-chips" class="allowlist-chips"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <button type="button" id="btn-reload" class="btn btn-primary">Reload page</button>
+      <button type="button" id="btn-reset" class="btn btn-ghost">Reset stats</button>
+    </footer>
+    <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
+
+    <div class="credit-bar">
+      <button type="button" id="btn-about" class="about-trigger">PurePlay v4.0 · Built by RHT2030 · About</button>
+    </div>
+  </div>
+
+  <!-- Liquid Glass About Modal -->
+  <div id="about-modal" class="about-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="about-title">
+    <div class="glass-card about-sheet">
+      <button type="button" id="btn-about-close" class="about-close" aria-label="Close about dialog">×</button>
+      <div class="about-head">
+        <div class="logo about-logo" aria-hidden="true">
+          <svg viewBox="0 0 36 36" width="28" height="28" fill="none">
+            <path
+              d="M18 4.2C23.4 4.2 28.4 6.1 28.4 9.2C28.4 18.8 23.8 26.8 18 31.8C12.2 26.8 7.6 18.8 7.6 9.2C7.6 6.1 12.6 4.2 18 4.2Z"
+              fill="url(#ppDrop)"
+              stroke="url(#ppRim)"
+              stroke-width="1.35"
+            />
+            <path d="M15 12.4L23 17L15 21.6V12.4Z" fill="#ffffff" />
+          </svg>
+        </div>
+        <div>
+          <h2 id="about-title">PurePlay</h2>
+          <div class="about-ver">Version 4.0.0 · MIT License</div>
+        </div>
+      </div>
+
+      <p class="about-desc">
+        Pre-playback YouTube ad blocker, dual-engine SponsorBlock &amp; Chapter skipping, Focus mode, and PopShield anti-popup guard.
+      </p>
+
+      <div class="about-privacy">
+        100% local · Zero telemetry · k-anonymity SHA-256 SponsorBlock
+      </div>
+
+      <div class="about-author">Built by <strong>RHT2030</strong></div>
+
+      <div class="about-links">
+        <a href="https://github.com/RHT2030/PurePlay" target="_blank" rel="noopener noreferrer" class="btn btn-primary about-link">GitHub</a>
+        <a href="https://github.com/RHT2030/PurePlay/issues" target="_blank" rel="noopener noreferrer" class="btn btn-ghost about-link">Report issue</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="../src/sponsorblock-core.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

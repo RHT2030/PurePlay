@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Syntax check JavaScript files
+        run: |
+          find src popup docs tests -name '*.js' -print0 | xargs -0 -n1 node --check
+
+      - name: Run unit, integration, and performance tests
+        run: |
+          node --test tests/sanitizer.test.js tests/sponsorblock.test.js tests/popshield.test.js tests/perf.test.js
+
+      - name: Verify reproducible extension ZIP package
+        run: |
+          python3 scripts/pack.py

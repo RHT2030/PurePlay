@@ -1,0 +1,68 @@
+/* Layer 3: Cosmetic ad hiding & Focus Mode rules */
+
+html:not([data-zf-cosmetic="off"]) ytd-ad-slot-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-in-feed-ad-layout-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-display-ad-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-promoted-sparkles-web-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-promoted-sparkles-text-search-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-promoted-video-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-compact-promoted-video-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-compact-promoted-item-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-banner-promo-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-statement-banner-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-action-companion-ad-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-companion-slot-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-player-legacy-desktop-watch-ads-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-brand-video-shelf-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-brand-video-singleton-renderer,
+html:not([data-zf-cosmetic="off"]) ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
+html:not([data-zf-cosmetic="off"]) #masthead-ad,
+html:not([data-zf-cosmetic="off"]) #player-ads,
+html:not([data-zf-cosmetic="off"]) ytd-rich-item-renderer:has(> #content > ytd-ad-slot-renderer),
+html:not([data-zf-cosmetic="off"]) ytd-rich-section-renderer:has(> #content > ytd-statement-banner-renderer),
+html:not([data-zf-cosmetic="off"]) ytd-rich-section-renderer:has(> #content > ytd-banner-promo-renderer),
+html:not([data-zf-cosmetic="off"]) ytd-reel-video-renderer:has(ytd-ad-slot-renderer),
+html:not([data-zf-cosmetic="off"]) .ytp-ad-overlay-container,
+html:not([data-zf-cosmetic="off"]) .ytp-ad-overlay-slot,
+html:not([data-zf-cosmetic="off"]) .ytp-ad-text-overlay,
+html:not([data-zf-cosmetic="off"]) .ytp-ad-image-overlay,
+html:not([data-zf-cosmetic="off"]) .video-ads.ytp-ad-module,
+html:not([data-zf-cosmetic="off"]) tp-yt-paper-dialog:has(ytd-enforcement-message-view-model),
+html:not([data-zf-cosmetic="off"]) ytd-enforcement-message-view-model,
+html:not([data-zf-cosmetic="off"]) ytm-promoted-sparkles-web-renderer,
+html:not([data-zf-cosmetic="off"]) ytm-promoted-sparkles-text-search-renderer,
+html:not([data-zf-cosmetic="off"]) ad-slot-renderer {
+  display: none !important;
+}
+
+/* Focus Mode: Hide Shorts */
+html[data-zf-hide-shorts="on"] ytd-rich-section-renderer:has(> #content > ytd-rich-shelf-renderer[is-shorts]),
+html[data-zf-hide-shorts="on"] ytd-reel-shelf-renderer,
+html[data-zf-hide-shorts="on"] ytd-guide-entry-renderer:has(> a[title="Shorts"]),
+html[data-zf-hide-shorts="on"] ytd-mini-guide-entry-renderer[aria-label="Shorts"],
+html[data-zf-hide-shorts="on"] grid-shelf-view-model:has(ytm-shorts-lockup-view-model) {
+  display: none !important;
+}
+
+/* Focus Mode: Hide End-Screen Cards */
+html[data-zf-hide-endcards="on"] .ytp-ce-element,
+html[data-zf-hide-endcards="on"] .ytp-cards-teaser,
+html[data-zf-hide-endcards="on"] .ytp-endscreen-content {
+  display: none !important;
+}
+
+/* Focus Mode: Zen Watch Mode */
+html[data-zf-zen="on"] ytd-watch-flexy #secondary,
+html[data-zf-zen="on"] ytd-watch-flexy #comments,
+html[data-zf-zen="on"] ytd-watch-flexy #related {
+  display: none !important;
+}
+
+html[data-zf-zen="on"] ytd-watch-flexy #columns {
+  justify-content: center !important;
+}
+
+html[data-zf-zen="on"] ytd-watch-flexy #primary {
+  max-width: 1180px !important;
+  margin: 0 auto !important;
+}
