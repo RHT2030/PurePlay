@@ -3,7 +3,7 @@
 importScripts('sponsorblock-core.js', 'popshield-core.js');
 
 const { getDefaultCategorySettings, getHashPrefix, buildSkipSegmentsUrl } = globalThis.__zfSponsorCore;
-const { evaluatePopupDecision } = globalThis.__zfPopShieldCore;
+const { getRegistrableDomain, evaluateNavigationTarget } = globalThis.__zfPopShieldCore;
 
 const YT_RULESET_ID = 'yt_ad_rules';
 const POPSHIELD_RULESET_ID = 'popshield_rules';
@@ -12,8 +12,10 @@ const CACHE_MAX = 100;
 const CACHE_TTL_MS = 15 * 60 * 1000;
 const CACHE_ERR_TTL_MS = 30 * 1000;
 const STATS_FLUSH_DELAY_MS = 1500;
+const TAB_BURST_WINDOW_MS = 200;
 
 const sponsorCache = new Map();
+const recentTabsBySource = new Map();
 
 let cachedState = null;
 let statsDirty = false;
@@ -278,12 +280,32 @@ async function fetchSponsorSegments(videoId) {
   return { ok: false, segments: [] };
 }
 
+function statesEqual(a, b) {
+  if (!a || !b) return false;
+  const keys = Object.keys(b);
+  for (let i = 0; i < keys.length; i++) {
+    const k = keys[i];
+    if (!Object.prototype.hasOwnProperty.call(a, k)) return false;
+    const va = a[k];
+    const vb = b[k];
+    if (va === vb) continue;
+    if (typeof va === 'object' && typeof vb === 'object') {
+      if (JSON.stringify(va) !== JSON.stringify(vb)) return false;
+    } else {
+      return false;
+    }
+  }
+  return true;
+}
+
 async function initializeExtension() {
   return enqueue(async () => {
     const existing = await chrome.storage.local.get(null);
     cachedState = normalizeState(existing);
     statsDirty = false;
-    await chrome.storage.local.set(cachedState);
+    if (!statesEqual(existing, cachedState)) {
+      await chrome.storage.local.set(cachedState);
+    }
     await syncDnrRulesets(cachedState);
     await updateBadge(cachedState);
     return cachedState;
@@ -315,7 +337,13 @@ if (chrome.declarativeNetRequest && chrome.declarativeNetRequest.onRuleMatchedDe
   });
 }
 
-// Layer 4 PopShield: Kill escaped cross-site/ad popup tabs via webNavigation.
+// Layer 4 PopShield: Kill ad-network, burst, or Strict-Mode escaped tabs via webNavigation.
+if (chrome.tabs && chrome.tabs.onRemoved) {
+  chrome.tabs.onRemoved.addListener((tabId) => {
+    recentTabsBySource.delete(tabId);
+  });
+}
+
 if (chrome.webNavigation && chrome.webNavigation.onCreatedNavigationTarget) {
   chrome.webNavigation.onCreatedNavigationTarget.addListener(async (details) => {
     if (!details || !details.tabId || !details.sourceTabId) return;
@@ -327,36 +355,55 @@ if (chrome.webNavigation && chrome.webNavigation.onCreatedNavigationTarget) {
       const sourceUrl = (sourceTab && sourceTab.url) || '';
       if (!/^https?:\/\//i.test(sourceUrl)) return;
 
+      let sourceHost = '';
       try {
-        if (new URL(sourceUrl).hostname.includes('youtube.com')) return;
+        sourceHost = new URL(sourceUrl).hostname.toLowerCase();
+        if (sourceHost === 'youtube.com' || sourceHost.endsWith('.youtube.com')) return;
       } catch (_) {}
 
-      const decision = evaluatePopupDecision({
-        targetUrl: details.url || '',
+      const now = Date.now();
+      const prevTimes = (recentTabsBySource.get(details.sourceTabId) || []).filter(
+        (t) => now - t < TAB_BURST_WINDOW_MS
+      );
+      const isBurst = prevTimes.length >= 1;
+
+      const targetUrl = details.url || '';
+      const decision = evaluateNavigationTarget({
+        targetUrl,
         sourceUrl,
         mode: state.popShieldMode,
-        fromSubFrame: details.sourceFrameId !== 0,
-        hasVisibleAnchor: details.sourceFrameId === 0,
-        isUserModifier: false,
+        isBurst,
         allowlistedHosts: state.popShieldAllowlist,
         strictHosts: state.popShieldStrictHosts
       });
 
-      if (!decision.block) return;
+      if (!decision.block) {
+        let targetHost = '';
+        try {
+          if (/^https?:\/\//i.test(targetUrl)) {
+            targetHost = new URL(targetUrl).hostname.toLowerCase();
+          }
+        } catch (_) {}
+        const sameSite = Boolean(
+          sourceHost &&
+            targetHost &&
+            getRegistrableDomain(sourceHost) === getRegistrableDomain(targetHost)
+        );
+        if (!sameSite) {
+          prevTimes.push(now);
+          recentTabsBySource.set(details.sourceTabId, prevTimes);
+        }
+        return;
+      }
 
       await chrome.tabs.remove(details.tabId).catch(() => {});
       await chrome.tabs.update(details.sourceTabId, { active: true }).catch(() => {});
-
-      let sourceHost = '';
-      try {
-        sourceHost = new URL(sourceUrl).hostname;
-      } catch (_) {}
 
       await enqueue(async () => {
         const cur = await ensureState();
         cur.stats.popupsBlocked += 1;
         cur.lastBlockedPopup = {
-          url: details.url || '',
+          url: targetUrl,
           sourceHost,
           time: Date.now(),
           reason: decision.reason
@@ -487,6 +534,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     case 'TOGGLE_POPSHIELD_SITE': {
       const host = String(message.hostname || '').trim().toLowerCase().replace(/^www\./, '');
       const targetList = message.list === 'strict' ? 'strict' : 'allow';
+      const forceAdd = Boolean(message.forceAdd);
       if (!host) {
         sendResponse({ ok: false, error: 'Missing hostname' });
         return false;
@@ -498,11 +546,11 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 
         if (targetList === 'strict') {
           const exists = strict.includes(host);
-          strict = exists ? strict.filter((h) => h !== host) : [...strict, host];
+          strict = exists ? (forceAdd ? strict : strict.filter((h) => h !== host)) : [...strict, host];
           allow = allow.filter((h) => h !== host);
         } else {
           const exists = allow.includes(host);
-          allow = exists ? allow.filter((h) => h !== host) : [...allow, host];
+          allow = exists ? (forceAdd ? allow : allow.filter((h) => h !== host)) : [...allow, host];
           strict = strict.filter((h) => h !== host);
         }
 

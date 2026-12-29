@@ -1,5 +1,11 @@
 # Changelog
 
+## v4.1.0 — PopShield Precision Fix, Bug Audit & Zero-Layout Click Path
+- **Fixed PopShield blocking legitimate links & new tabs:** Smart Mode now allows normal buttons, `[role="button"]`, React/SPA clickable cards, redirect links, detached `<a target="_blank">.click()`, and legitimate iframe/OAuth links while still blocking streaming `<video>`/player click hijacks, same-site link hijacks, ad networks, `no-user-gesture` popups, and `>=2` popup bursts.
+- **Added 1-click "Allow Site":** Both the in-page PopShield toast and the popup's *Last blocked popup* card now include an instant **Allow Site** action alongside **Open Once**.
+- **Zero-layout normal browsing clicks:** Removed `getBoundingClientRect()`, `getComputedStyle()`, `closest()`, and `querySelectorAll()` from ordinary page clicks; interaction inspection now runs lazily only when `window.open`, `_blank` `a.click()`, or `_blank` `form.submit()` executes.
+- **SponsorBlock, Sanitizer & Service Worker fixes:** Fixed pause/resume play events rebuilding the timeline bar, added MV3 cold-start retry in `loadVideoSegments`, preserved SPA `zf:chapters` across rapid navigations, added O(1) chapter/sanitizer key guards, and eliminated redundant startup `chrome.storage.local` writes.
+
 ## v4.0.0 — PurePlay Liquid Glass & Open-Source Launch
 - Rebranded to **PurePlay** with a sculpted 4× supersampled frosted shield-droplet + silver rim logo.
 - Redesigned popup and all in-page overlays (SponsorBlock tooltips, segment pill, skip toast, highlight chip, PopShield toast) in **Aqua Prism Liquid Glass** with synced **Auto / Light / Dark** themes.

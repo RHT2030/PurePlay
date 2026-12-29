@@ -650,6 +650,13 @@ body {
   gap: 8px;
 }
 
+.last-pop-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
 .last-pop-info {
   min-width: 0;
 }

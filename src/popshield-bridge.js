@@ -81,6 +81,16 @@
     }
     .zf-ps-btn:active { transform: scale(0.97); }
     .zf-ps-btn:hover { background: rgba(56, 189, 248, 0.24); }
+    .zf-ps-btn-allow {
+      border-color: rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.18);
+      color: #7dd3fc;
+    }
+    .zf-ps-toast.zf-ps-light .zf-ps-btn-allow {
+      border-color: rgba(2, 132, 199, 0.32);
+      background: rgba(2, 132, 199, 0.16);
+      color: #0369a1;
+    }
     .zf-ps-close {
       border: none;
       background: transparent;
@@ -208,6 +218,29 @@
       toast.appendChild(openBtn);
     }
 
+    const sourceHost = ((window.location && window.location.hostname) || '').replace(/^www\./, '');
+    if (sourceHost) {
+      const allowBtn = document.createElement('button');
+      allowBtn.type = 'button';
+      allowBtn.className = 'zf-ps-btn zf-ps-btn-allow';
+      allowBtn.textContent = 'Allow Site';
+      allowBtn.title = `Always allow popups and new tabs on ${sourceHost}`;
+      allowBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sendMessageSafe({
+          type: 'TOGGLE_POPSHIELD_SITE',
+          hostname: sourceHost,
+          list: 'allow',
+          forceAdd: true
+        });
+        if (isHttpUrl) {
+          sendMessageSafe({ type: 'OPEN_BLOCKED_URL', url });
+        }
+        toast.remove();
+      });
+      toast.appendChild(allowBtn);
+    }
+
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'zf-ps-close';
@@ -215,14 +248,24 @@
     closeBtn.setAttribute('aria-label', 'Dismiss');
     closeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
+      if (toastTimer) clearTimeout(toastTimer);
       toast.remove();
     });
     toast.appendChild(closeBtn);
 
+    const startToastTimer = () => {
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.remove();
+      }, 5000);
+    };
+    toast.addEventListener('mouseenter', () => {
+      if (toastTimer) clearTimeout(toastTimer);
+    });
+    toast.addEventListener('mouseleave', startToastTimer);
+
     root.appendChild(toast);
-    toastTimer = setTimeout(() => {
-      toast.remove();
-    }, 4000);
+    startToastTimer();
   }
 
   function flushOverlays() {

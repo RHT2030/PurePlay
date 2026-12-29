@@ -68,7 +68,7 @@
   ]);
 
   const AD_URL_PATTERNS = [
-    /\/(afu|pop|popunder|click|redirect|out|go)\.php(\?|$)/i,
+    /\/(afu|pop|popunder)\.php(\?|$)/i,
     /[?&](zoneid|clickid|popunder|ad_id|pubid|bannerid)=/i,
     /\/popunder\//i,
     /\/adclick/i
@@ -93,16 +93,23 @@
   }
 
   /**
-   * Extracts registrable eTLD+1 domain (handling common multi-part suffixes).
+   * Extracts registrable eTLD+1 domain using zero-allocation index scanning.
    */
   function getRegistrableDomain(hostname) {
-    if (typeof hostname !== 'string' || !hostname.trim()) return '';
-    const clean = hostname.trim().toLowerCase().replace(/\.$/, '');
-    const parts = clean.split('.').filter(Boolean);
-    if (parts.length <= 2) return clean;
-    const lastTwo = `${parts[parts.length - 2]}.${parts[parts.length - 1]}`;
-    if (MULTI_PART_TLDS.has(lastTwo) && parts.length >= 3) {
-      return parts.slice(-3).join('.');
+    if (typeof hostname !== 'string') return '';
+    let clean = hostname.trim().toLowerCase();
+    if (!clean) return '';
+    if (clean.charCodeAt(clean.length - 1) === 46) {
+      clean = clean.slice(0, -1);
+    }
+    const lastDot = clean.lastIndexOf('.');
+    if (lastDot <= 0) return clean;
+    const prevDot = clean.lastIndexOf('.', lastDot - 1);
+    if (prevDot === -1) return clean;
+    const lastTwo = clean.slice(prevDot + 1);
+    if (MULTI_PART_TLDS.has(lastTwo)) {
+      const thirdDot = clean.lastIndexOf('.', prevDot - 1);
+      return thirdDot === -1 ? clean : clean.slice(thirdDot + 1);
     }
     return lastTwo;
   }
@@ -162,7 +169,7 @@
   }
 
   /**
-   * Decides whether a popup/tab navigation should be blocked or allowed.
+   * Decides whether an in-page popup attempt (window.open / synthetic link / form) should be blocked.
    */
   function evaluatePopupDecision(ctx) {
     const opts = ctx || {};
@@ -190,9 +197,6 @@
       return { block: true, reason: 'ad-network' };
     }
 
-    const effectiveStrict =
-      opts.mode === 'strict' || isHostInList(sourceHost, opts.strictHosts);
-
     const sameSite = Boolean(
       sourceHost &&
         targetHost &&
@@ -201,6 +205,13 @@
 
     const isBlankOrEmpty = !rawTarget || /^about:blank/i.test(rawTarget);
 
+    if (opts.isBurst && (!sameSite || isBlankOrEmpty)) {
+      return { block: true, reason: 'popup-burst' };
+    }
+
+    const effectiveStrict =
+      opts.mode === 'strict' || isHostInList(sourceHost, opts.strictHosts);
+
     if (effectiveStrict) {
       if (!sameSite || isBlankOrEmpty) {
         return { block: true, reason: 'strict-mode' };
@@ -208,16 +219,75 @@
       return { block: false, reason: 'same-site' };
     }
 
-    // Smart mode
-    if (opts.fromSubFrame && !sameSite) {
-      return { block: true, reason: 'iframe-cross-site-popup' };
+    // Smart mode: spare legitimate links, buttons, and SPA interactive controls while blocking hijacks.
+    if (opts.hasUserGesture === false && (!sameSite || isBlankOrEmpty)) {
+      return { block: true, reason: 'no-user-gesture' };
     }
 
-    if (!opts.hasVisibleAnchor && (!sameSite || isBlankOrEmpty)) {
+    if (opts.isMediaControlClick && (!sameSite || isBlankOrEmpty)) {
+      return { block: true, reason: 'media-hijack' };
+    }
+
+    if (opts.anchorSameSiteHijack && (!sameSite || isBlankOrEmpty)) {
       return { block: true, reason: 'hijacked-click' };
     }
 
-    return { block: false, reason: 'visible-link' };
+    const isInteractive = Boolean(opts.clickedInteractive || opts.hasVisibleAnchor);
+    if (!isInteractive && (!sameSite || isBlankOrEmpty)) {
+      return { block: true, reason: opts.fromSubFrame ? 'iframe-hijacked-popup' : 'hijacked-click' };
+    }
+
+    return {
+      block: false,
+      reason: opts.hasVisibleAnchor ? 'visible-link' : 'interactive-control'
+    };
+  }
+
+  /**
+   * Decides whether a newly created browser tab/window (webNavigation.onCreatedNavigationTarget)
+   * should be auto-closed. Never kills normal links, iframes, or initial about:blank tabs in Smart Mode.
+   */
+  function evaluateNavigationTarget(ctx) {
+    const opts = ctx || {};
+    const rawTarget = typeof opts.targetUrl === 'string' ? opts.targetUrl.trim() : '';
+    const rawSource = typeof opts.sourceUrl === 'string' ? opts.sourceUrl.trim() : '';
+
+    const sourceParsed = safeParseUrl(rawSource);
+    const sourceHost = sourceParsed ? sourceParsed.hostname.toLowerCase() : '';
+    const targetParsed = safeParseUrl(rawTarget, rawSource || undefined);
+    const targetHost = targetParsed ? targetParsed.hostname.toLowerCase() : '';
+
+    if (isHostInList(sourceHost, opts.allowlistedHosts)) {
+      return { block: false, reason: 'site-allowlisted' };
+    }
+
+    if (isTrustedAuthUrlParsed(targetParsed)) {
+      return { block: false, reason: 'trusted-auth' };
+    }
+
+    if (isAdPopupUrlParsed(rawTarget, targetParsed)) {
+      return { block: true, reason: 'ad-network' };
+    }
+
+    const sameSite = Boolean(
+      sourceHost &&
+        targetHost &&
+        getRegistrableDomain(sourceHost) === getRegistrableDomain(targetHost)
+    );
+    const isBlankOrEmpty = !rawTarget || /^about:blank/i.test(rawTarget);
+
+    if (opts.isBurst && (!sameSite || isBlankOrEmpty)) {
+      return { block: true, reason: 'popup-burst' };
+    }
+
+    const effectiveStrict =
+      opts.mode === 'strict' || isHostInList(sourceHost, opts.strictHosts);
+
+    if (effectiveStrict && (!sameSite || isBlankOrEmpty)) {
+      return { block: true, reason: 'strict-mode' };
+    }
+
+    return { block: false, reason: 'allowed-navigation' };
   }
 
   /**
@@ -225,13 +295,15 @@
    */
   function isSuspiciousOverlayMetrics(m) {
     if (!m || typeof m !== 'object') return false;
-    if (m.isInteractiveControl) return false;
-    if (!m.isFixedOrAbs) return false;
-    const covers = Number(m.coverageRatio) >= 0.4 || Boolean(m.coversMedia);
-    if (!covers) return false;
+    if (m.isInteractiveControl || !m.isFixedOrAbs || m.isSameSiteAnchor) return false;
     const invisible =
       Number(m.opacity) <= 0.08 || (Number(m.bgAlpha) <= 0.05 && !m.hasText);
-    return invisible;
+    if (!invisible) return false;
+    if (m.coversMedia) return true;
+    return (
+      Number(m.coverageRatio) >= 0.75 &&
+      (Number(m.opacity) <= 0.08 || Boolean(m.isCrossSiteAnchor) || Number(m.zIndex || 0) >= 9999)
+    );
   }
 
   const api = {
@@ -244,6 +316,7 @@
     isAdPopupUrl,
     isTrustedAuthUrl,
     evaluatePopupDecision,
+    evaluateNavigationTarget,
     isSuspiciousOverlayMetrics
   };
 

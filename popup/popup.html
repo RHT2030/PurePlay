@@ -223,7 +223,7 @@
           <div class="row">
             <div class="row-info">
               <div class="row-title">Protection mode</div>
-              <div class="row-desc">Strict blocks all cross-site popups</div>
+              <div class="row-desc">Smart allows links &amp; buttons; Strict blocks cross-site</div>
             </div>
             <div class="seg-ctrl" role="group" aria-label="PopShield mode">
               <button type="button" id="btn-mode-smart" class="seg-btn active">Smart</button>
@@ -271,7 +271,10 @@
               <div class="allowlist-title">Last blocked popup</div>
               <div id="last-popup-url" class="last-pop-url">—</div>
             </div>
-            <button type="button" id="btn-open-last-popup" class="ctx-pill">Open</button>
+            <div class="last-pop-actions">
+              <button type="button" id="btn-allow-last-popup" class="ctx-pill hidden">Allow site</button>
+              <button type="button" id="btn-open-last-popup" class="ctx-pill">Open</button>
+            </div>
           </div>
         </div>
 
@@ -343,7 +346,7 @@
     <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
 
     <div class="credit-bar">
-      <button type="button" id="btn-about" class="about-trigger">PurePlay v4.0 · Built by RHT2030 · About</button>
+      <button type="button" id="btn-about" class="about-trigger">PurePlay v4.1 · Built by RHT2030 · About</button>
     </div>
   </div>
 
@@ -365,7 +368,7 @@
         </div>
         <div>
           <h2 id="about-title">PurePlay</h2>
-          <div class="about-ver">Version 4.0.0 · MIT License</div>
+          <div class="about-ver">Version 4.1.0 · MIT License</div>
         </div>
       </div>
 

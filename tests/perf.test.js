@@ -146,6 +146,10 @@ test('4. Static regression checks confirm zero-polling & low-overhead architectu
   const sbSrc = fs.readFileSync(path.join(ROOT, 'src', 'sponsorblock.js'), 'utf8');
   assert.equal(sbSrc.includes('250)'), false, 'Must not run permanent 250ms polling interval');
   assert.ok(sbSrc.includes('scheduleNextSegment'), 'Must use precision single-shot scheduleNextSegment');
+  assert.ok(
+    sbSrc.includes('const durationChanged') && sbSrc.includes('function onVideoPlay()'),
+    'onVideoPlay must avoid unconditional reprocessSegments() teardown'
+  );
 
   const bridgeSrc = fs.readFileSync(path.join(ROOT, 'src', 'content-bridge.js'), 'utf8');
   assert.ok(bridgeSrc.includes('ytd-popup-container'), 'Must anchor MutationObserver to ytd-popup-container');
@@ -157,6 +161,7 @@ test('4. Static regression checks confirm zero-polling & low-overhead architectu
   const bgSrc = fs.readFileSync(path.join(ROOT, 'src', 'background.js'), 'utf8');
   assert.ok(bgSrc.includes('cachedState'), 'Must maintain in-memory cachedState');
   assert.ok(bgSrc.includes('flushStats'), 'Must debounce storage writes with flushStats');
+  assert.ok(bgSrc.includes('evaluateNavigationTarget'), 'Background tab killer must use evaluateNavigationTarget');
 
   assert.equal(fs.existsSync(path.join(ROOT, 'src', 'popshield-ui.css')), false, 'popshield-ui.css should be removed');
 });

@@ -32,6 +32,7 @@
   let blockedFlushTimer = null;
   let anchoredToPopupContainer = false;
   let popupContainerRef = null;
+  let lastAnchorAttemptAt = 0;
   let observer = null;
 
   function isChannelAllowed(channel, allowlist) {
@@ -55,17 +56,23 @@
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   }
 
+  function setDataFlag(root, key, val) {
+    if (root.dataset[key] !== val) {
+      root.dataset[key] = val;
+    }
+  }
+
   function applyDomFlags(cfg) {
     const root = document.documentElement;
     if (!root) return;
     const enabled = cfg.enabled !== false;
     const allowed = isChannelAllowed(currentChannel, cfg.allowlistedChannels);
 
-    root.dataset.zfCosmetic = enabled && cfg.hidePageAds && !allowed ? 'on' : 'off';
-    root.dataset.zfHideShorts = enabled && cfg.hideShorts ? 'on' : 'off';
-    root.dataset.zfHideEndcards = enabled && cfg.hideEndCards ? 'on' : 'off';
-    root.dataset.zfZen = enabled && cfg.zenMode ? 'on' : 'off';
-    root.dataset.zfTheme = resolveTheme(cfg.themeMode);
+    setDataFlag(root, 'zfCosmetic', enabled && cfg.hidePageAds && !allowed ? 'on' : 'off');
+    setDataFlag(root, 'zfHideShorts', enabled && cfg.hideShorts ? 'on' : 'off');
+    setDataFlag(root, 'zfHideEndcards', enabled && cfg.hideEndCards ? 'on' : 'off');
+    setDataFlag(root, 'zfZen', enabled && cfg.zenMode ? 'on' : 'off');
+    setDataFlag(root, 'zfTheme', resolveTheme(cfg.themeMode));
   }
 
   function syncToPage(cfg) {
@@ -329,26 +336,36 @@
   function handleMutations(mutations) {
     if (!currentConfig.enabled) return;
 
-    if (!anchoredToPopupContainer && tryAnchorPopupContainer()) {
-      return;
-    }
+    let hasDialogCandidate = anchoredToPopupContainer;
+    let sawAppOrPopupTag = false;
 
-    let shouldScan = anchoredToPopupContainer;
-    if (!shouldScan) {
+    if (!anchoredToPopupContainer) {
       for (let i = 0; i < mutations.length; i++) {
         const added = mutations[i].addedNodes;
         for (let j = 0; j < added.length; j++) {
           const node = added[j];
-          if (node.nodeType === 1 && DIALOG_TAGS.has(node.tagName)) {
-            shouldScan = true;
-            break;
+          if (node.nodeType !== 1) continue;
+          const tag = node.tagName;
+          if (tag === 'YTD-POPUP-CONTAINER' || tag === 'YTD-APP') {
+            sawAppOrPopupTag = true;
+          }
+          if (DIALOG_TAGS.has(tag)) {
+            hasDialogCandidate = true;
           }
         }
-        if (shouldScan) break;
+        if (sawAppOrPopupTag && hasDialogCandidate) break;
+      }
+
+      const now = Date.now();
+      if (sawAppOrPopupTag || now - lastAnchorAttemptAt >= 250) {
+        lastAnchorAttemptAt = now;
+        if (tryAnchorPopupContainer()) {
+          return;
+        }
       }
     }
 
-    if (shouldScan) {
+    if (hasDialogCandidate) {
       cleanupDialogsInScope(popupContainerRef || document);
     }
   }

@@ -47,6 +47,7 @@
 
   const lastPopupBox = document.getElementById('last-popup-box');
   const lastPopupUrl = document.getElementById('last-popup-url');
+  const btnAllowLastPopup = document.getElementById('btn-allow-last-popup');
   const btnOpenLastPopup = document.getElementById('btn-open-last-popup');
   const psSiteChips = document.getElementById('ps-site-chips');
   const allowlistChips = document.getElementById('allowlist-chips');
@@ -95,9 +96,14 @@
 
   function sendMessage(payload) {
     return new Promise((resolve) => {
-      chrome.runtime.sendMessage(payload, (response) => {
-        resolve(response || {});
-      });
+      try {
+        chrome.runtime.sendMessage(payload, (response) => {
+          void chrome.runtime.lastError;
+          resolve(response || {});
+        });
+      } catch (_) {
+        resolve({});
+      }
     });
   }
 
@@ -409,6 +415,32 @@
     if (state.lastBlockedPopup && state.lastBlockedPopup.url && /^https?:\/\//i.test(state.lastBlockedPopup.url)) {
       lastPopupBox.classList.remove('hidden');
       lastPopupUrl.textContent = state.lastBlockedPopup.url;
+      const srcHost = String(state.lastBlockedPopup.sourceHost || '')
+        .trim()
+        .toLowerCase()
+        .replace(/^www\./, '');
+      if (btnAllowLastPopup) {
+        if (srcHost) {
+          const alreadyAllowed = (state.popShieldAllowlist || []).includes(srcHost);
+          btnAllowLastPopup.classList.remove('hidden');
+          btnAllowLastPopup.classList.toggle('allowed', alreadyAllowed);
+          btnAllowLastPopup.textContent = alreadyAllowed ? 'Allowed ✓' : 'Allow site';
+          btnAllowLastPopup.onclick = async () => {
+            const res = await sendMessage({
+              type: 'TOGGLE_POPSHIELD_SITE',
+              hostname: srcHost,
+              list: 'allow',
+              forceAdd: true
+            });
+            if (res && res.state) {
+              render(res.state);
+              showFeedback(`Added ${srcHost} to PopShield allowlist.`);
+            }
+          };
+        } else {
+          btnAllowLastPopup.classList.add('hidden');
+        }
+      }
       btnOpenLastPopup.onclick = () => {
         sendMessage({ type: 'OPEN_BLOCKED_URL', url: state.lastBlockedPopup.url });
       };

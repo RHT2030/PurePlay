@@ -35,6 +35,7 @@
     allowlistedChannels: []
   };
   let currentChannel = null;
+  let lastEmittedChannelKey = '';
   let idleKeepaliveTimer = null;
 
   function syncIdleKeepalive() {
@@ -81,10 +82,17 @@
 
   function emitChaptersIfFound(payload) {
     if (!payload || typeof payload !== 'object' || typeof extractChaptersFromPayload !== 'function') return;
+    if (!Array.isArray(payload) && !payload.playerOverlays && !payload.engagementPanels) return;
     try {
       const chapters = extractChaptersFromPayload(payload);
       if (chapters && chapters.length > 0) {
-        window.dispatchEvent(new CustomEvent('zf:chapters', { detail: { chapters } }));
+        const vid =
+          (payload.currentVideoEndpoint &&
+            payload.currentVideoEndpoint.watchEndpoint &&
+            payload.currentVideoEndpoint.watchEndpoint.videoId) ||
+          (payload.videoDetails && payload.videoDetails.videoId) ||
+          '';
+        window.dispatchEvent(new CustomEvent('zf:chapters', { detail: { videoId: vid, chapters } }));
       }
     } catch (_) {}
   }
@@ -94,9 +102,13 @@
     const ch = payload ? extractChannelInfo(payload) : null;
     if (ch) {
       currentChannel = ch;
-      try {
-        window.dispatchEvent(new CustomEvent('zf:channel', { detail: ch }));
-      } catch (_) {}
+      const chKey = `${ch.channelId || ''}|${ch.channelName || ''}`;
+      if (chKey !== lastEmittedChannelKey) {
+        lastEmittedChannelKey = chKey;
+        try {
+          window.dispatchEvent(new CustomEvent('zf:channel', { detail: ch }));
+        } catch (_) {}
+      }
       if (isChannelAllowlisted(ch, cfg.allowlistedChannels)) {
         return false;
       }

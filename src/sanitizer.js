@@ -35,6 +35,12 @@
     'bkaEnforcementMessageViewModel'
   ];
 
+  const DIRECT_DELETE_KEYS = new Set([
+    ...PLAYER_AD_KEYS,
+    'companionSlots',
+    ...ENFORCEMENT_KEYS
+  ]);
+
   // Guaranteed ad-free subtrees skipped during sanitizePayload traversal for O(n) speedup.
   const SKIP_BRANCH_KEYS = new Set([
     'streamingData',
@@ -112,8 +118,8 @@
 
   function hasAdRendererKey(obj) {
     if (!isPlainObject(obj)) return false;
-    for (const key of AD_RENDERER_KEYS) {
-      if (hasOwn(obj, key)) return true;
+    for (const key in obj) {
+      if (hasOwn(obj, key) && AD_RENDERER_KEYS.has(key)) return true;
     }
     return false;
   }
@@ -360,38 +366,29 @@
         return;
       }
 
-      for (let i = 0; i < PLAYER_AD_KEYS.length; i++) {
-        deleteFieldCount(node, PLAYER_AD_KEYS[i]);
-      }
-
-      deleteFieldCount(node, 'companionSlots');
-
-      if (isPlainObject(node.messageRenderers)) {
-        for (let i = 0; i < ENFORCEMENT_KEYS.length; i++) {
-          const enfKey = ENFORCEMENT_KEYS[i];
-          if (hasOwn(node.messageRenderers, enfKey)) {
-            delete node.messageRenderers[enfKey];
-            modified = true;
-            removedCount += 1;
-          }
-        }
-      }
-
-      for (let i = 0; i < ENFORCEMENT_KEYS.length; i++) {
-        const enfKey = ENFORCEMENT_KEYS[i];
-        if (hasOwn(node, enfKey)) {
-          delete node[enfKey];
-          modified = true;
-          removedCount += 1;
-        }
-      }
-
       for (const key in node) {
         if (!hasOwn(node, key) || SKIP_BRANCH_KEYS.has(key)) continue;
-        const val = node[key];
-        if (val && typeof val === 'object') {
-          walk(val, depth + 1);
+
+        if (DIRECT_DELETE_KEYS.has(key)) {
+          deleteFieldCount(node, key);
+          continue;
         }
+
+        const val = node[key];
+        if (!val || typeof val !== 'object') continue;
+
+        if (key === 'messageRenderers' && isPlainObject(val)) {
+          for (let i = 0; i < ENFORCEMENT_KEYS.length; i++) {
+            const enfKey = ENFORCEMENT_KEYS[i];
+            if (hasOwn(val, enfKey)) {
+              delete val[enfKey];
+              modified = true;
+              removedCount += 1;
+            }
+          }
+        }
+
+        walk(val, depth + 1);
       }
     }
 

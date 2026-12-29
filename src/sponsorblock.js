@@ -50,6 +50,10 @@
   let highlightTimer = null;
   let currentChannel = null;
   let popoverOpen = false;
+  let lastRenderedDuration = 0;
+  let highlightShownForVideoId = null;
+  const chaptersByVideoId = new Map();
+  let recentPendingChapters = null;
 
   // Hover tooltip cache to prevent layout thrashing & DOM churn on mousemove.
   let cachedBarRect = null;
@@ -537,10 +541,11 @@
   }
 
   function maybeShowHighlightChip() {
-    clearHighlightChip();
     if (!isSponsorActive() || !normalized.highlights.length) return;
     if (window.location.pathname.startsWith('/shorts/')) return;
+    if (highlightShownForVideoId === currentVideoId) return;
 
+    clearHighlightChip();
     const video = getPrimaryVideo();
     const player = document.getElementById('movie_player');
     if (!video || !player) return;
@@ -548,6 +553,7 @@
     const highlight = normalized.highlights[0];
     if (video.currentTime >= highlight.time - 2) return;
 
+    highlightShownForVideoId = currentVideoId;
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'zf-highlight-chip';
@@ -611,6 +617,11 @@
       const seg = normalized.segments[i];
       if (skippedUuids.has(seg.uuid) && now < seg.start - 2) {
         skippedUuids.delete(seg.uuid);
+        if (Array.isArray(seg.uuids)) {
+          for (let j = 0; j < seg.uuids.length; j++) {
+            skippedUuids.delete(seg.uuids[j]);
+          }
+        }
       }
     }
 
@@ -771,6 +782,7 @@
       else skipSegments.push(seg);
     }
 
+    lastRenderedDuration = duration;
     ensurePlayerObserver();
     renderTimelineBar();
     renderPlayerPill();
@@ -780,8 +792,21 @@
   }
 
   function onVideoPlay() {
-    reprocessSegments();
-    scheduleNextSegment();
+    const video = attachedVideo || getPrimaryVideo();
+    const dur = video && Number.isFinite(video.duration) ? video.duration : 0;
+    const durationChanged = dur > 0 && Math.abs(dur - lastRenderedDuration) > 1;
+    const barMissing =
+      cfg.sponsorShowBar &&
+      normalized.segments.length > 0 &&
+      !window.location.pathname.startsWith('/shorts/') &&
+      !document.querySelector('#movie_player .zf-sb-bar');
+
+    if (durationChanged || barMissing) {
+      reprocessSegments();
+    } else {
+      handleTimeUpdate();
+      scheduleNextSegment();
+    }
   }
 
   function onVideoSeeked() {
@@ -822,7 +847,7 @@
     reprocessSegments();
   }
 
-  function loadVideoSegments(videoId) {
+  function loadVideoSegments(videoId, attempt = 0) {
     if (!videoId || typeof chrome === 'undefined' || !chrome.runtime || !chrome.runtime.id) {
       sbRawSegments = [];
       reprocessSegments();
@@ -830,7 +855,16 @@
     }
 
     chrome.runtime.sendMessage({ type: 'FETCH_SPONSOR_SEGMENTS', videoId }, (res) => {
+      const err = chrome.runtime.lastError;
       if (videoId !== currentVideoId) return;
+      if ((err || !res) && attempt === 0) {
+        setTimeout(() => {
+          if (videoId === currentVideoId) {
+            loadVideoSegments(videoId, 1);
+          }
+        }, 450);
+        return;
+      }
       sbRawSegments = res && res.ok && Array.isArray(res.segments) ? res.segments : [];
       reprocessSegments();
       handleTimeUpdate();
@@ -850,7 +884,17 @@
     if (nextId !== currentVideoId || forceReload) {
       currentVideoId = nextId;
       sbRawSegments = [];
-      pageChapters = [];
+      const cachedChapters = nextId ? chaptersByVideoId.get(nextId) : null;
+      const pendingMatch =
+        recentPendingChapters &&
+        Date.now() - recentPendingChapters.time < 2500 &&
+        (!recentPendingChapters.videoId || recentPendingChapters.videoId === nextId)
+          ? recentPendingChapters.chapters
+          : null;
+      pageChapters = cachedChapters || pendingMatch || [];
+      recentPendingChapters = null;
+      lastRenderedDuration = 0;
+      highlightShownForVideoId = null;
       normalized = { segments: [], highlights: [] };
       skipSegments = [];
       muteSegments = [];
@@ -953,11 +997,22 @@
   });
 
   window.addEventListener('zf:chapters', (event) => {
-    const ch = event && event.detail && event.detail.chapters;
+    const detail = (event && event.detail) || {};
+    const ch = detail.chapters;
     if (Array.isArray(ch) && ch.length > 0) {
-      pageChapters = ch;
-      reprocessSegments();
-      handleTimeUpdate();
+      const evVid = detail.videoId || currentVideoId || extractVideoId(window.location.href) || '';
+      if (evVid) {
+        if (chaptersByVideoId.size >= 15) {
+          chaptersByVideoId.delete(chaptersByVideoId.keys().next().value);
+        }
+        chaptersByVideoId.set(evVid, ch);
+      }
+      recentPendingChapters = { videoId: evVid, chapters: ch, time: Date.now() };
+      if (!evVid || !currentVideoId || evVid === currentVideoId) {
+        pageChapters = ch;
+        reprocessSegments();
+        handleTimeUpdate();
+      }
     }
   });
 
@@ -999,6 +1054,10 @@
     cachedBarRect = null;
     cachedPlayerRect = null;
   }, { passive: true });
+  document.addEventListener('fullscreenchange', () => {
+    cachedBarRect = null;
+    cachedPlayerRect = null;
+  });
   document.addEventListener('visibilitychange', () => {
     syncShortsWatcher();
     if (document.hidden) clearSkipTimer();

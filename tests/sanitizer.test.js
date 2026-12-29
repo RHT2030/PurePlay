@@ -415,7 +415,7 @@ test('11. Manifest, both DNR rulesets, and PNG icons validate cleanly against Pu
 
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.name, 'PurePlay');
-  assert.equal(manifest.version, '4.0.0');
+  assert.equal(manifest.version, '4.1.0');
   assert.ok(manifest.permissions.includes('webNavigation'));
   assert.ok(manifest.host_permissions.includes('<all_urls>'));
   const allCss = manifest.content_scripts.flatMap((cs) => cs.css || []);
