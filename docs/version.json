@@ -1,0 +1,7 @@
+{
+  "version": "4.2.0",
+  "tagName": "v4.2.0",
+  "releaseUrl": "https://github.com/RHT2030/PurePlay/releases/tag/v4.2.0",
+  "downloadUrl": "https://github.com/RHT2030/PurePlay/releases/download/v4.2.0/PurePlay-v4.2.0.zip",
+  "notes": "Automatic and manual GitHub update checker with Liquid Glass banner, badge, and one-time notification, plus bug fixes and faster filtering."
+}

@@ -26,7 +26,7 @@ jobs:
 
       - name: Run unit, integration, and performance tests
         run: |
-          node --test tests/sanitizer.test.js tests/sponsorblock.test.js tests/popshield.test.js tests/perf.test.js
+          node --test tests/sanitizer.test.js tests/sponsorblock.test.js tests/popshield.test.js tests/updater.test.js tests/perf.test.js
 
       - name: Verify reproducible extension ZIP package
         run: |

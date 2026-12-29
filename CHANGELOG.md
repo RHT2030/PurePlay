@@ -1,5 +1,10 @@
 # Changelog
 
+## v4.2.0 — GitHub Update Checker (Auto + Manual), Bug Audit & Speed Polish
+- **Built-in GitHub Update Checker:** Automatically checks GitHub Releases every 12 hours via `chrome.alarms` (with `docs/version.json` fallback for API rate-limit resilience), validates all download URLs strictly against `RHT2030/PurePlay`, shows a `↑` toolbar badge, fires a one-time Chrome desktop notification per release, and displays a frosted Aqua Prism Liquid Glass update banner with **Download ZIP**, **Release notes**, and **Dismiss**.
+- **Manual Update Check & Auto-Check Toggle:** Added 1-click **Check updates** in the popup footer and **Check for updates** + **Auto-check GitHub releases** toggle inside the About modal.
+- **Bug fixes & optimizations:** Fixed `<a href="#">` button-links in PopShield so they never trigger same-site hijack false positives, fixed `extractVideoId` strict YouTube domain matching, added `"Ad:"` / `"Advertisement"` chapter detection, disconnected `playerObserver` off watch pages, combined PopShield ad-URL regexes and port-aware URL parsing, added O(1) `isYouTubeApiUrl` fast-guard, skipped removal-only mutation batches in `content-bridge.js`, and debounced `popup.js` storage refreshes.
+
 ## v4.1.0 — PopShield Precision Fix, Bug Audit & Zero-Layout Click Path
 - **Fixed PopShield blocking legitimate links & new tabs:** Smart Mode now allows normal buttons, `[role="button"]`, React/SPA clickable cards, redirect links, detached `<a target="_blank">.click()`, and legitimate iframe/OAuth links while still blocking streaming `<video>`/player click hijacks, same-site link hijacks, ad networks, `no-user-gesture` popups, and `>=2` popup bursts.
 - **Added 1-click "Allow Site":** Both the in-page PopShield toast and the popup's *Last blocked popup* card now include an instant **Allow Site** action alongside **Open Once**.

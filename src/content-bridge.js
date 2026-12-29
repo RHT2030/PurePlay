@@ -336,10 +336,17 @@
   function handleMutations(mutations) {
     if (!currentConfig.enabled) return;
 
-    let hasDialogCandidate = anchoredToPopupContainer;
+    let hasDialogCandidate = false;
     let sawAppOrPopupTag = false;
 
-    if (!anchoredToPopupContainer) {
+    if (anchoredToPopupContainer) {
+      for (let i = 0; i < mutations.length; i++) {
+        if (mutations[i].addedNodes.length > 0) {
+          hasDialogCandidate = true;
+          break;
+        }
+      }
+    } else {
       for (let i = 0; i < mutations.length; i++) {
         const added = mutations[i].addedNodes;
         for (let j = 0; j < added.length; j++) {

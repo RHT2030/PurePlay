@@ -37,6 +37,7 @@ test('1. extractVideoId parses watch, shorts, live, embed, and youtu.be URLs', (
   assert.equal(extractVideoId('https://www.youtube.com/'), null);
   assert.equal(extractVideoId('https://www.youtube.com/watch?v=short'), null);
   assert.equal(extractVideoId('https://example.com/watch?v=dQw4w9WgXcQ'), null);
+  assert.equal(extractVideoId('https://notyoutube.com/watch?v=dQw4w9WgXcQ'), null);
   assert.equal(extractVideoId(''), null);
 });
 
@@ -180,4 +181,17 @@ test('8. extractChaptersFromPayload & detectSponsorChapters catch "Health invest
   assert.equal(merged[0].source, 'sponsorblock');
   assert.equal(merged[1].category, 'sponsor');
   assert.equal(merged[1].source, 'chapter');
+
+  // Catch explicit "Ad: Skillshare" chapter headings too
+  const adCh = detectSponsorChapters(
+    [
+      { title: 'Overview', start: 0 },
+      { title: 'Ad: Skillshare', start: 120 },
+      { title: 'Tutorial', start: 185 }
+    ],
+    600
+  );
+  assert.equal(adCh.length, 1);
+  assert.equal(adCh[0].category, 'sponsor');
+  assert.deepEqual(adCh[0].segment, [120, 185]);
 });

@@ -24,7 +24,7 @@
   const CHAPTER_PATTERNS = [
     {
       category: 'sponsor',
-      re: /\b(sponsor(ed|ship|s)?|ad\s*read|paid\s*promot\w*|brought\s+to\s+you\s+by|today'?s\s+sponsor|video\s+sponsor|ad\s+segment|sponsored\s+segment|partner\s+segment)\b/i
+      re: /(^\s*ad\s*[:\-–—]|^\s*advertisement\b|\bpaid\s+ad\b|\b(sponsor(ed|ship|s)?|ad\s*read|paid\s*promot\w*|brought\s+to\s+you\s+by|today'?s\s+sponsor|video\s+sponsor|ad\s+segment|sponsored\s+segment|partner\s+segment)\b)/i
     },
     {
       category: 'selfpromo',
@@ -76,7 +76,7 @@
         return seg && VIDEO_ID_RE.test(seg) ? seg : null;
       }
 
-      if (!host.includes('youtube.com')) return null;
+      if (host !== 'youtube.com' && !host.endsWith('.youtube.com')) return null;
 
       const vParam = parsed.searchParams.get('v');
       if (vParam && VIDEO_ID_RE.test(vParam)) {

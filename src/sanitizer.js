@@ -151,6 +151,7 @@
    */
   function isYouTubeApiUrl(url) {
     if (typeof url !== 'string' || !url) return false;
+    if (!url.includes('/youtubei/v1/') && !url.includes('pbj=1')) return false;
     if (url.includes('/youtubei/v1/player/ad_break')) return false;
     return YT_API_RE.test(url) || PBJ_WATCH_RE.test(url);
   }

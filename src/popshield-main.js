@@ -28,6 +28,7 @@
   const INTERACTIVE_ROLES = new Set(['button', 'link', 'menuitem', 'option', 'tab']);
   const INTERACTIVE_INPUT_TYPES = new Set(['button', 'submit', 'image', 'reset']);
   const MEDIA_TAGS = new Set(['VIDEO', 'AUDIO', 'CANVAS', 'OBJECT', 'EMBED']);
+  const MEDIA_ICON_TAGS = new Set(['IMG', 'SVG', 'PATH', 'PICTURE']);
   const MEDIA_CONTAINER_RE =
     /\b(jw|vjs|video-js|plyr|dplayer|artplayer|shaka|hls|media-player|video-player|player-controls?)\b/i;
   const MEDIA_CONTROL_HINT_RE =
@@ -77,21 +78,16 @@
     }
   }
 
-  function extractHostSafe(url) {
-    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return '';
+  function parseHttpUrlSafe(url) {
+    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return null;
     try {
-      return new URL(url).hostname.toLowerCase();
+      const parsed = new URL(url);
+      return {
+        hostname: parsed.hostname.toLowerCase(),
+        pathname: parsed.pathname || '/'
+      };
     } catch (_) {
-      return '';
-    }
-  }
-
-  function extractPathSafe(url) {
-    if (typeof url !== 'string' || !/^https?:\/\//i.test(url)) return '/';
-    try {
-      return new URL(url).pathname || '/';
-    } catch (_) {
-      return '/';
+      return null;
     }
   }
 
@@ -190,7 +186,8 @@
     const rawHref = tag === 'A' && typeof el.getAttribute === 'function' ? el.getAttribute('href') || '' : '';
     const resolvedHref = rawHref && !/^javascript:/i.test(rawHref.trim()) ? resolveUrl(rawHref) : '';
     const siteHost = (window.location && window.location.hostname) || '';
-    const hrefHost = extractHostSafe(resolvedHref);
+    const hrefParsed = parseHttpUrlSafe(resolvedHref);
+    const hrefHost = hrefParsed ? hrefParsed.hostname : '';
     const isSameSiteAnchor = Boolean(
       resolvedHref && siteHost && hrefHost && getRegistrableDomain(siteHost) === getRegistrableDomain(hrefHost)
     );
@@ -304,7 +301,7 @@
   if (typeof document !== 'undefined' && document.addEventListener) {
     document.addEventListener('pointerdown', recordInteraction, true);
     document.addEventListener('click', recordInteraction, true);
-    document.addEventListener('keydown', recordKeyInteraction, true);
+    document.addEventListener('keydown', recordKeyInteraction, { capture: true, passive: true });
   }
 
   function getAttrLower(el, name) {
@@ -361,7 +358,11 @@
 
       if (tag === 'A' && typeof cur.getAttribute === 'function') {
         const rawHref = (cur.getAttribute('href') || '').trim();
-        if (rawHref && !/^javascript:/i.test(rawHref) && isElementVisible(cur, 0.75)) {
+        if (rawHref && isElementVisible(cur, 0.75)) {
+          if (rawHref.charCodeAt(0) === 35 || /^javascript:/i.test(rawHref)) {
+            out.clickedInteractive = true;
+            return out;
+          }
           out.hasVisibleAnchor = true;
           out.anchorHref = resolveUrl(rawHref);
           out.anchorTarget = getAttrLower(cur, 'target');
@@ -423,7 +424,9 @@
             const rect = cur.getBoundingClientRect();
             const area = rect.width * rect.height;
             if (rect.width > 4 && rect.height > 4 && area < vpArea * 0.45) {
+              const curTag = (cur.tagName || '').toUpperCase();
               const hasContent =
+                MEDIA_ICON_TAGS.has(curTag) ||
                 Boolean(cur.textContent && cur.textContent.trim()) ||
                 Boolean(cur.querySelector && cur.querySelector('img, svg, picture'));
               if (hasContent && !inMediaPlayerContainer(cur)) {
@@ -465,12 +468,14 @@
 
     if (cls.hasVisibleAnchor && cls.anchorTarget !== '_blank' && cls.anchorHref) {
       const siteHost = (window.location && window.location.hostname) || '';
-      const anchorHost = extractHostSafe(cls.anchorHref);
+      const anchorParsed = parseHttpUrlSafe(cls.anchorHref);
+      const anchorHost = anchorParsed ? anchorParsed.hostname : '';
       const anchorSameSite = Boolean(
         siteHost && anchorHost && getRegistrableDomain(siteHost) === getRegistrableDomain(anchorHost)
       );
-      if (anchorSameSite && !REDIRECT_PATH_RE.test(extractPathSafe(cls.anchorHref))) {
-        const targetHost = extractHostSafe(resolvedTargetUrl);
+      if (anchorSameSite && !REDIRECT_PATH_RE.test(anchorParsed.pathname)) {
+        const targetParsed = parseHttpUrlSafe(resolvedTargetUrl);
+        const targetHost = targetParsed ? targetParsed.hostname : '';
         const targetSameSite = Boolean(
           siteHost && targetHost && getRegistrableDomain(siteHost) === getRegistrableDomain(targetHost)
         );
@@ -516,7 +521,8 @@
 
     if (!decision.block) {
       const siteHost = (window.location && window.location.hostname) || '';
-      const targetHost = extractHostSafe(resolvedUrl);
+      const targetParsed = parseHttpUrlSafe(resolvedUrl);
+      const targetHost = targetParsed ? targetParsed.hostname : '';
       const sameSite = Boolean(
         siteHost && targetHost && getRegistrableDomain(siteHost) === getRegistrableDomain(targetHost)
       );

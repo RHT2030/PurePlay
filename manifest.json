@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PurePlay",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "author": "RHT2030",
   "homepage_url": "https://rht2030.github.io/PurePlay/",
   "description": "Pure playback on YouTube and streaming sites — pre-playback ad blocker, dual-engine SponsorBlock with colored timeline bars, Focus mode, and PopShield.",
@@ -9,7 +9,9 @@
     "storage",
     "declarativeNetRequest",
     "declarativeNetRequestFeedback",
-    "webNavigation"
+    "webNavigation",
+    "alarms",
+    "notifications"
   ],
   "host_permissions": [
     "<all_urls>"

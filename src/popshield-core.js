@@ -73,14 +73,20 @@
     /\/popunder\//i,
     /\/adclick/i
   ];
+  const AD_URL_COMBINED_RE =
+    /\/(afu|pop|popunder)\.php(\?|$)|[?&](zoneid|clickid|popunder|ad_id|pubid|bannerid)=|\/popunder\/|\/adclick/i;
 
   const OAUTH_PATH_RE = /\/(oauth2?|authorize|signin|login|auth\/callback)\b/i;
-  const SIMPLE_HTTP_URL_RE = /^https?:\/\/([a-z0-9.-]+)(\/[^?#]*)?(?:[?#].*)?$/i;
+  const SIMPLE_HTTP_URL_RE = /^https?:\/\/([a-z0-9.-]+)(?::\d+)?(\/[^?#]*)?(?:[?#].*)?$/i;
 
   function safeParseUrl(url, baseUrl) {
-    if (typeof url !== 'string' || !url.trim()) return null;
+    if (typeof url !== 'string') return null;
     const trimmed = url.trim();
-    if (/^(about:blank|javascript:|data:)/i.test(trimmed)) return null;
+    if (!trimmed) return null;
+    const first = trimmed.charCodeAt(0);
+    if (first !== 104 && first !== 72 && /^(about:blank|javascript:|data:)/i.test(trimmed)) {
+      return null;
+    }
     const fast = SIMPLE_HTTP_URL_RE.exec(trimmed);
     if (fast) {
       return { hostname: fast[1], pathname: fast[2] || '/' };
@@ -145,12 +151,7 @@
     if (parsed && isHostMatch(parsed.hostname, POP_AD_DOMAINS)) {
       return true;
     }
-    if (typeof url === 'string') {
-      for (let i = 0; i < AD_URL_PATTERNS.length; i++) {
-        if (AD_URL_PATTERNS[i].test(url)) return true;
-      }
-    }
-    return false;
+    return typeof url === 'string' && AD_URL_COMBINED_RE.test(url);
   }
 
   function isAdPopupUrl(url, baseUrl) {
@@ -181,7 +182,11 @@
     const targetParsed = safeParseUrl(rawTarget, rawSource || undefined);
     const targetHost = targetParsed ? targetParsed.hostname.toLowerCase() : '';
 
-    if (isHostInList(sourceHost, opts.allowlistedHosts)) {
+    if (
+      Array.isArray(opts.allowlistedHosts) &&
+      opts.allowlistedHosts.length > 0 &&
+      isHostInList(sourceHost, opts.allowlistedHosts)
+    ) {
       return { block: false, reason: 'site-allowlisted' };
     }
 
@@ -210,7 +215,10 @@
     }
 
     const effectiveStrict =
-      opts.mode === 'strict' || isHostInList(sourceHost, opts.strictHosts);
+      opts.mode === 'strict' ||
+      (Array.isArray(opts.strictHosts) &&
+        opts.strictHosts.length > 0 &&
+        isHostInList(sourceHost, opts.strictHosts));
 
     if (effectiveStrict) {
       if (!sameSite || isBlankOrEmpty) {
@@ -257,7 +265,11 @@
     const targetParsed = safeParseUrl(rawTarget, rawSource || undefined);
     const targetHost = targetParsed ? targetParsed.hostname.toLowerCase() : '';
 
-    if (isHostInList(sourceHost, opts.allowlistedHosts)) {
+    if (
+      Array.isArray(opts.allowlistedHosts) &&
+      opts.allowlistedHosts.length > 0 &&
+      isHostInList(sourceHost, opts.allowlistedHosts)
+    ) {
       return { block: false, reason: 'site-allowlisted' };
     }
 
@@ -281,7 +293,10 @@
     }
 
     const effectiveStrict =
-      opts.mode === 'strict' || isHostInList(sourceHost, opts.strictHosts);
+      opts.mode === 'strict' ||
+      (Array.isArray(opts.strictHosts) &&
+        opts.strictHosts.length > 0 &&
+        isHostInList(sourceHost, opts.strictHosts));
 
     if (effectiveStrict && (!sameSite || isBlankOrEmpty)) {
       return { block: true, reason: 'strict-mode' };

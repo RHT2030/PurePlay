@@ -724,13 +724,22 @@
     } catch (_) {}
   }
 
-  function ensurePlayerObserver() {
-    const player = document.getElementById('movie_player');
-    if (player === observedPlayer) return;
+  function disconnectPlayerObserver() {
     if (playerObserver) {
       playerObserver.disconnect();
       playerObserver = null;
     }
+    observedPlayer = null;
+  }
+
+  function ensurePlayerObserver() {
+    if (!currentVideoId || !isSponsorActive() || (!normalized.segments.length && !normalized.highlights.length)) {
+      disconnectPlayerObserver();
+      return;
+    }
+    const player = document.getElementById('movie_player');
+    if (player === observedPlayer) return;
+    disconnectPlayerObserver();
     observedPlayer = player;
     if (!player || typeof MutationObserver !== 'function') return;
 
@@ -887,7 +896,7 @@
       const cachedChapters = nextId ? chaptersByVideoId.get(nextId) : null;
       const pendingMatch =
         recentPendingChapters &&
-        Date.now() - recentPendingChapters.time < 2500 &&
+        Date.now() - recentPendingChapters.time < 5000 &&
         (!recentPendingChapters.videoId || recentPendingChapters.videoId === nextId)
           ? recentPendingChapters.chapters
           : null;
@@ -945,6 +954,7 @@
     }
     if (!isSponsorActive()) {
       clearSkipTimer();
+      disconnectPlayerObserver();
       clearBar();
       clearPlayerPill();
       clearToast();

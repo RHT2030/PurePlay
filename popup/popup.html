@@ -89,6 +89,22 @@
       </div>
     </header>
 
+    <!-- Liquid Glass GitHub Update Banner -->
+    <section id="update-banner" class="glass-card update-banner hidden" aria-label="Update available">
+      <div class="update-head">
+        <div class="update-title-row">
+          <span class="update-dot" aria-hidden="true"></span>
+          <strong id="update-banner-title">PurePlay update available</strong>
+        </div>
+        <button type="button" id="btn-update-dismiss" class="update-close" aria-label="Dismiss update notification">×</button>
+      </div>
+      <div id="update-banner-notes" class="update-notes hidden"></div>
+      <div class="update-actions">
+        <button type="button" id="btn-update-download" class="ctx-pill update-dl-btn">Download ZIP</button>
+        <button type="button" id="btn-update-notes" class="ctx-pill">Release notes</button>
+      </div>
+    </section>
+
     <section class="glass-card hero-card" aria-label="Time reclaimed and blocking summary">
       <div class="hero-top">
         <div>
@@ -346,7 +362,11 @@
     <div id="feedback" class="feedback" role="status" aria-live="polite"></div>
 
     <div class="credit-bar">
-      <button type="button" id="btn-about" class="about-trigger">PurePlay v4.1 · Built by RHT2030 · About</button>
+      <span class="credit-text">PurePlay v4.2 · Built by RHT2030</span>
+      <span class="credit-sep" aria-hidden="true">·</span>
+      <button type="button" id="btn-check-update" class="about-trigger">Check updates</button>
+      <span class="credit-sep" aria-hidden="true">·</span>
+      <button type="button" id="btn-about" class="about-trigger">About</button>
     </div>
   </div>
 
@@ -368,13 +388,30 @@
         </div>
         <div>
           <h2 id="about-title">PurePlay</h2>
-          <div class="about-ver">Version 4.1.0 · MIT License</div>
+          <div id="about-ver" class="about-ver">Version 4.2.0 · MIT License</div>
         </div>
       </div>
 
       <p class="about-desc">
         Pre-playback YouTube ad blocker, dual-engine SponsorBlock &amp; Chapter skipping, Focus mode, and PopShield anti-popup guard.
       </p>
+
+      <div class="about-updates">
+        <div class="about-update-row">
+          <div>
+            <div class="about-update-title">Auto-check GitHub releases</div>
+            <div class="about-update-sub">Checks every 12h for new versions</div>
+          </div>
+          <label class="switch switch-sm">
+            <input type="checkbox" id="toggle-update-checks" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="about-update-actions">
+          <button type="button" id="btn-about-check-update" class="ctx-pill">Check for updates</button>
+          <span id="about-update-status" class="about-update-status" role="status" aria-live="polite"></span>
+        </div>
+      </div>
 
       <div class="about-privacy">
         100% local · Zero telemetry · k-anonymity SHA-256 SponsorBlock
@@ -390,6 +427,7 @@
   </div>
 
   <script src="../src/sponsorblock-core.js"></script>
+  <script src="../src/updater-core.js"></script>
   <script src="popup.js"></script>
 </body>
 </html>

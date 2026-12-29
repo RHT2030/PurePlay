@@ -31,6 +31,7 @@ test('2. isAdPopupUrl and isTrustedAuthUrl identify ad networks without breaking
   assert.equal(isAdPopupUrl('https://track.example.org/afu.php?zoneid=99'), true);
   assert.equal(isAdPopupUrl('https://example.org/redirect.php?url=https://docs.example.org'), false);
   assert.equal(isAdPopupUrl('https://streamingsite.org/watch/movie-1'), false);
+  assert.equal(isAdPopupUrl('http://localhost:3000/dashboard'), false);
 
   assert.equal(isTrustedAuthUrl('https://accounts.google.com/o/oauth2/v2/auth'), true);
   assert.equal(isTrustedAuthUrl('https://checkout.stripe.com/pay/cs_123'), true);
@@ -505,11 +506,18 @@ test('5. vm.runInNewContext integration test for popshield-main.js (allows butto
   vm.runInContext('new HTMLAnchorElement("https://cdn.example.org/report.pdf", "_blank").click()', ctx);
   assert.equal(nativeAnchorClicks, 1);
 
+  // D2. Clicking a hash button-link (<a href="#">) triggering cross-site window.open -> ALLOWED!
+  const hashBtn = makeEl('A', { textContent: 'Open App', attrs: { href: '#' } });
+  fireClick(hashBtn);
+  const hashWin = vm.runInContext('window.open("https://app.partner.example.org/launch", "_blank")', ctx);
+  assert.equal(nativeOpenCalls, 2);
+  assert.equal(hashWin.real, true);
+
   // E. Clicking a <video> surface that triggers window.open -> BLOCKED as media-hijack!
   const videoEl = makeEl('VIDEO', {});
   fireClick(videoEl);
   const videoHijack = vm.runInContext('window.open("https://casino-hijack.xyz/play", "_blank")', ctx);
-  assert.equal(nativeOpenCalls, 1);
+  assert.equal(nativeOpenCalls, 2);
   assert.equal(videoHijack.closed, false);
 
   // F. Detached <a target="_blank">.click() from a <video> click -> BLOCKED!
@@ -519,7 +527,7 @@ test('5. vm.runInNewContext integration test for popshield-main.js (allows butto
   // G. Known ad network even on a button -> BLOCKED!
   fireClick(normalBtn);
   vm.runInContext('window.open("https://popads.net/afu.php?zoneid=99", "_blank")', ctx);
-  assert.equal(nativeOpenCalls, 1);
+  assert.equal(nativeOpenCalls, 2);
 
   // H. window.blur() popunder attempt -> neutralized
   vm.runInContext('window.blur()', ctx);

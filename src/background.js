@@ -1,9 +1,21 @@
 'use strict';
 
-importScripts('sponsorblock-core.js', 'popshield-core.js');
+importScripts('sponsorblock-core.js', 'popshield-core.js', 'updater-core.js');
 
 const { getDefaultCategorySettings, getHashPrefix, buildSkipSegmentsUrl } = globalThis.__zfSponsorCore;
 const { getRegistrableDomain, evaluateNavigationTarget } = globalThis.__zfPopShieldCore;
+const {
+  RELEASES_API_URL,
+  PAGES_VERSION_URL,
+  RELEASES_PAGE_URL,
+  CHECK_INTERVAL_MS,
+  isTrustedUpdateUrl,
+  parseGitHubRelease,
+  parseVersionManifest,
+  buildUpdateState,
+  shouldShowBanner,
+  shouldShowNotification
+} = globalThis.__zfUpdaterCore;
 
 const YT_RULESET_ID = 'yt_ad_rules';
 const POPSHIELD_RULESET_ID = 'popshield_rules';
@@ -13,6 +25,8 @@ const CACHE_TTL_MS = 15 * 60 * 1000;
 const CACHE_ERR_TTL_MS = 30 * 1000;
 const STATS_FLUSH_DELAY_MS = 1500;
 const TAB_BURST_WINDOW_MS = 200;
+const UPDATE_ALARM_NAME = 'pureplay-update-check';
+const UPDATE_NOTIF_PREFIX = 'pureplay-update-';
 
 const sponsorCache = new Map();
 const recentTabsBySource = new Map();
@@ -48,6 +62,8 @@ function buildDefaultState() {
     popShieldAllowlist: [],
     popShieldStrictHosts: [],
     lastBlockedPopup: null,
+    updateChecksEnabled: true,
+    updateInfo: null,
     themeMode: 'auto',
     stats: {
       payloadAdsBlocked: 0,
@@ -100,6 +116,8 @@ function normalizeState(raw) {
     popShieldAllowlist: Array.isArray(s.popShieldAllowlist) ? s.popShieldAllowlist : [],
     popShieldStrictHosts: Array.isArray(s.popShieldStrictHosts) ? s.popShieldStrictHosts : [],
     lastBlockedPopup: s.lastBlockedPopup && typeof s.lastBlockedPopup === 'object' ? s.lastBlockedPopup : null,
+    updateChecksEnabled: s.updateChecksEnabled !== false,
+    updateInfo: s.updateInfo && typeof s.updateInfo === 'object' ? s.updateInfo : null,
     themeMode: s.themeMode === 'light' || s.themeMode === 'dark' ? s.themeMode : 'auto',
     stats: {
       payloadAdsBlocked: Number.isFinite(stats.payloadAdsBlocked) ? stats.payloadAdsBlocked : 0,
@@ -129,15 +147,18 @@ function formatBadgeCount(total) {
 
 async function updateBadge(state) {
   try {
+    const hasUpdateBadge = state.enabled && shouldShowBanner(state.updateInfo);
     const nextText = !state.enabled
       ? 'OFF'
+      : hasUpdateBadge
+      ? '↑'
       : formatBadgeCount(
           (state.stats.payloadAdsBlocked || 0) +
             (state.stats.networkAdsBlocked || 0) +
             (state.stats.sponsorSegmentsSkipped || 0) +
             (state.stats.popupsBlocked || 0)
         );
-    const nextColor = state.enabled ? '#0284c7' : '#64748b';
+    const nextColor = !state.enabled ? '#64748b' : hasUpdateBadge ? '#0ea5e9' : '#0284c7';
 
     if (nextText !== lastBadgeText) {
       lastBadgeText = nextText;
@@ -298,8 +319,119 @@ function statesEqual(a, b) {
   return true;
 }
 
-async function initializeExtension() {
+function getCurrentVersion() {
+  try {
+    if (chrome.runtime && typeof chrome.runtime.getManifest === 'function') {
+      return chrome.runtime.getManifest().version || '4.2.0';
+    }
+  } catch (_) {}
+  return '4.2.0';
+}
+
+async function fetchRemoteReleaseInfo(force) {
+  const fetchOpts = {
+    method: 'GET',
+    cache: force ? 'no-store' : 'default',
+    signal: AbortSignal.timeout(8000)
+  };
+
+  try {
+    const apiResp = await fetch(RELEASES_API_URL, {
+      ...fetchOpts,
+      headers: { Accept: 'application/vnd.github+json' }
+    });
+    if (apiResp.ok) {
+      const apiJson = await apiResp.json();
+      const parsed = parseGitHubRelease(apiJson);
+      if (parsed) return { ok: true, info: parsed };
+    }
+  } catch (_) {}
+
+  try {
+    const pagesResp = await fetch(PAGES_VERSION_URL, fetchOpts);
+    if (pagesResp.ok) {
+      const pagesJson = await pagesResp.json();
+      const parsed = parseVersionManifest(pagesJson);
+      if (parsed) return { ok: true, info: parsed };
+    }
+  } catch (_) {}
+
+  return { ok: false, error: 'Could not reach GitHub releases.' };
+}
+
+async function checkForUpdates(opts) {
+  const force = Boolean(opts && opts.force);
+  const currentVersion = getCurrentVersion();
+
+  const stateBefore = await enqueue(() => ensureState());
+  if (!force && !stateBefore.updateChecksEnabled) {
+    return { ok: true, skipped: true, state: stateBefore, updateInfo: stateBefore.updateInfo };
+  }
+
+  const prev = stateBefore.updateInfo;
+  if (
+    !force &&
+    prev &&
+    prev.checkedAt &&
+    Date.now() - prev.checkedAt < CHECK_INTERVAL_MS &&
+    prev.currentVersion === currentVersion
+  ) {
+    return { ok: true, fromCache: true, state: stateBefore, updateInfo: prev };
+  }
+
+  const fetched = await fetchRemoteReleaseInfo(force);
+  if (!fetched.ok) {
+    return enqueue(async () => {
+      const state = await ensureState();
+      const nextInfo = {
+        ...(state.updateInfo && typeof state.updateInfo === 'object' ? state.updateInfo : {}),
+        currentVersion,
+        checkedAt: Date.now(),
+        lastError: fetched.error
+      };
+      state.updateInfo = nextInfo;
+      await chrome.storage.local.set({ updateInfo: nextInfo });
+      return { ok: false, error: fetched.error, state, updateInfo: nextInfo };
+    });
+  }
+
   return enqueue(async () => {
+    const state = await ensureState();
+    const nextInfo = buildUpdateState(currentVersion, fetched.info, state.updateInfo, Date.now());
+
+    if (
+      !force &&
+      shouldShowNotification(nextInfo) &&
+      chrome.notifications &&
+      typeof chrome.notifications.create === 'function'
+    ) {
+      try {
+        chrome.notifications.create(`${UPDATE_NOTIF_PREFIX}${nextInfo.latestVersion}`, {
+          type: 'basic',
+          iconUrl: 'icons/icon128.png',
+          title: `PurePlay v${nextInfo.latestVersion} available`,
+          message: 'A new version is ready on GitHub. Click to view & download.'
+        });
+        nextInfo.notifiedVersion = nextInfo.latestVersion;
+      } catch (_) {}
+    }
+
+    state.updateInfo = nextInfo;
+    await chrome.storage.local.set({ updateInfo: nextInfo });
+    await updateBadge(state);
+    return { ok: true, state, updateInfo: nextInfo };
+  });
+}
+
+function scheduleUpdateAlarm() {
+  if (!chrome.alarms || typeof chrome.alarms.create !== 'function') return;
+  try {
+    chrome.alarms.create(UPDATE_ALARM_NAME, { periodInMinutes: 720 });
+  } catch (_) {}
+}
+
+async function initializeExtension() {
+  const state = await enqueue(async () => {
     const existing = await chrome.storage.local.get(null);
     cachedState = normalizeState(existing);
     statsDirty = false;
@@ -309,6 +441,34 @@ async function initializeExtension() {
     await syncDnrRulesets(cachedState);
     await updateBadge(cachedState);
     return cachedState;
+  });
+  scheduleUpdateAlarm();
+  checkForUpdates({ force: false }).catch(() => {});
+  return state;
+}
+
+if (chrome.alarms && chrome.alarms.onAlarm) {
+  chrome.alarms.onAlarm.addListener((alarm) => {
+    if (alarm && alarm.name === UPDATE_ALARM_NAME) {
+      checkForUpdates({ force: false }).catch(() => {});
+    }
+  });
+}
+
+if (chrome.notifications && chrome.notifications.onClicked) {
+  chrome.notifications.onClicked.addListener(async (notificationId) => {
+    if (typeof notificationId !== 'string' || !notificationId.startsWith(UPDATE_NOTIF_PREFIX)) {
+      return;
+    }
+    try {
+      const state = await enqueue(() => ensureState());
+      const url =
+        state.updateInfo && isTrustedUpdateUrl(state.updateInfo.releaseUrl)
+          ? state.updateInfo.releaseUrl
+          : RELEASES_PAGE_URL;
+      await chrome.tabs.create({ url });
+      chrome.notifications.clear(notificationId);
+    } catch (_) {}
   });
 }
 
@@ -527,6 +687,44 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       chrome.tabs
         .create({ url })
         .then(() => sendResponse({ ok: true }))
+        .catch((err) => sendResponse({ ok: false, error: String(err) }));
+      return true;
+    }
+
+    case 'OPEN_EXTERNAL_URL': {
+      const url = typeof message.url === 'string' ? message.url.trim() : '';
+      if (!isTrustedUpdateUrl(url)) {
+        sendResponse({ ok: false, error: 'Untrusted URL' });
+        return false;
+      }
+      chrome.tabs
+        .create({ url })
+        .then(() => sendResponse({ ok: true }))
+        .catch((err) => sendResponse({ ok: false, error: String(err) }));
+      return true;
+    }
+
+    case 'CHECK_FOR_UPDATES': {
+      checkForUpdates({ force: Boolean(message.force) })
+        .then((res) => sendResponse(res))
+        .catch((err) => sendResponse({ ok: false, error: String(err) }));
+      return true;
+    }
+
+    case 'DISMISS_UPDATE': {
+      enqueue(async () => {
+        const state = await ensureState();
+        if (state.updateInfo && state.updateInfo.latestVersion) {
+          state.updateInfo = {
+            ...state.updateInfo,
+            dismissedVersion: state.updateInfo.latestVersion
+          };
+          await chrome.storage.local.set({ updateInfo: state.updateInfo });
+          await updateBadge(state);
+        }
+        return state;
+      })
+        .then((state) => sendResponse({ ok: true, state }))
         .catch((err) => sendResponse({ ok: false, error: String(err) }));
       return true;
     }

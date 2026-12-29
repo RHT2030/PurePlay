@@ -798,8 +798,20 @@ input:focus-visible + .slider {
 
 .credit-bar {
   display: flex;
+  align-items: center;
   justify-content: center;
+  gap: 5px;
   margin-top: -4px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.credit-text {
+  font-weight: 500;
+}
+
+.credit-sep {
+  opacity: 0.55;
 }
 
 .about-trigger {
@@ -807,11 +819,138 @@ input:focus-visible + .slider {
   background: transparent;
   color: var(--muted);
   font-size: 11px;
-  font-weight: 500;
-  padding: 2px 8px;
+  font-weight: 600;
+  padding: 2px 6px;
   border-radius: 999px;
   cursor: pointer;
   transition: transform 140ms var(--ease-out), color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+
+.about-trigger:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Liquid Glass Update Banner */
+.update-banner {
+  padding: 10px 12px;
+  border-color: var(--accent-border);
+  background: linear-gradient(145deg, rgba(14, 165, 233, 0.2) 0%, var(--glass-bg) 68%);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  animation: pp-sheet-in 180ms var(--ease-out);
+}
+
+.update-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.update-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--text);
+}
+
+.update-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-2);
+  box-shadow: 0 0 9px var(--accent-2);
+  flex-shrink: 0;
+}
+
+.update-close {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  padding: 0 3px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+}
+
+.update-notes {
+  font-size: 11px;
+  color: var(--muted);
+  line-height: 1.38;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.update-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.update-dl-btn {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* About Updates Card */
+.about-updates {
+  background: var(--glass-chip);
+  border: 1px solid var(--hairline);
+  border-radius: 11px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.about-update-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.about-update-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.about-update-sub {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.about-update-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--hairline);
+}
+
+.about-update-status {
+  font-size: 10.5px;
+  color: var(--muted);
+  text-align: right;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-pill:disabled {
+  opacity: 0.6;
+  cursor: wait;
 }
 
 .about-trigger:active {
@@ -944,7 +1083,8 @@ input:focus-visible + .slider {
     color: var(--accent);
     background: var(--glass-chip);
   }
-  .about-close:hover {
+  .about-close:hover,
+  .update-close:hover {
     color: var(--text);
     background: var(--glass-chip-hover);
   }
@@ -952,7 +1092,8 @@ input:focus-visible + .slider {
 
 .about-trigger:focus-visible,
 .about-close:focus-visible,
-.about-link:focus-visible {
+.about-link:focus-visible,
+.update-close:focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }

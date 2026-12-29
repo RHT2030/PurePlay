@@ -2,9 +2,11 @@
 
 (function () {
   const core = globalThis.__zfSponsorCore;
+  const updater = globalThis.__zfUpdaterCore;
   const SPONSOR_CATEGORIES = (core && core.SPONSOR_CATEGORIES) || {};
   const formatTime = (core && core.formatTime) || ((s) => `${Math.floor(s)}s`);
   const formatTimeSaved = (core && core.formatTimeSaved) || ((s) => `${s}s`);
+  const shouldShowBanner = (updater && updater.shouldShowBanner) || (() => false);
 
   const toggleEnabled = document.getElementById('toggle-enabled');
   const toggleStrip = document.getElementById('toggle-strip');
@@ -56,13 +58,38 @@
   const btnReset = document.getElementById('btn-reset');
   const feedback = document.getElementById('feedback');
 
+  const updateBanner = document.getElementById('update-banner');
+  const updateBannerTitle = document.getElementById('update-banner-title');
+  const updateBannerNotes = document.getElementById('update-banner-notes');
+  const btnUpdateDownload = document.getElementById('btn-update-download');
+  const btnUpdateNotes = document.getElementById('btn-update-notes');
+  const btnUpdateDismiss = document.getElementById('btn-update-dismiss');
+  const btnCheckUpdate = document.getElementById('btn-check-update');
+
   const btnAbout = document.getElementById('btn-about');
   const aboutModal = document.getElementById('about-modal');
   const btnAboutClose = document.getElementById('btn-about-close');
+  const aboutVer = document.getElementById('about-ver');
+  const toggleUpdateChecks = document.getElementById('toggle-update-checks');
+  const btnAboutCheckUpdate = document.getElementById('btn-about-check-update');
+  const aboutUpdateStatus = document.getElementById('about-update-status');
 
   let activeState = null;
   let tabContext = { isYouTube: false, hostname: '', channel: null, segments: [], highlights: [] };
   let feedbackTimer = null;
+  let storageSyncTimer = null;
+  let lastLocalSaveAt = 0;
+  let checkingUpdates = false;
+
+  const currentManifestVersion =
+    (typeof chrome !== 'undefined' &&
+      chrome.runtime &&
+      typeof chrome.runtime.getManifest === 'function' &&
+      chrome.runtime.getManifest().version) ||
+    '4.2.0';
+  if (aboutVer) {
+    aboutVer.textContent = `Version ${currentManifestVersion} · MIT License`;
+  }
 
   function resolveTheme(mode) {
     if (mode === 'light' || mode === 'dark') return mode;
@@ -366,12 +393,121 @@
     }
   }
 
+  function renderUpdateBanner(state) {
+    if (!updateBanner || !state) return;
+    const info = state.updateInfo;
+    if (!shouldShowBanner(info)) {
+      updateBanner.classList.add('hidden');
+      return;
+    }
+
+    updateBanner.classList.remove('hidden');
+    if (updateBannerTitle) {
+      updateBannerTitle.textContent = `PurePlay v${info.latestVersion} available`;
+    }
+    if (updateBannerNotes) {
+      if (info.notes) {
+        updateBannerNotes.textContent = info.notes;
+        updateBannerNotes.classList.remove('hidden');
+      } else {
+        updateBannerNotes.classList.add('hidden');
+      }
+    }
+    if (btnUpdateDownload) {
+      btnUpdateDownload.onclick = () => {
+        sendMessage({ type: 'OPEN_EXTERNAL_URL', url: info.downloadUrl || info.releaseUrl });
+      };
+    }
+    if (btnUpdateNotes) {
+      btnUpdateNotes.onclick = () => {
+        sendMessage({ type: 'OPEN_EXTERNAL_URL', url: info.releaseUrl || info.downloadUrl });
+      };
+    }
+    if (btnUpdateDismiss) {
+      btnUpdateDismiss.onclick = async () => {
+        const res = await sendMessage({ type: 'DISMISS_UPDATE' });
+        if (res && res.state) render(res.state);
+      };
+    }
+  }
+
+  function renderAboutUpdateStatus(state) {
+    if (toggleUpdateChecks && state) {
+      toggleUpdateChecks.checked = state.updateChecksEnabled !== false;
+    }
+    if (!aboutUpdateStatus || checkingUpdates) return;
+    const info = state && state.updateInfo;
+    if (!info || !info.checkedAt) {
+      aboutUpdateStatus.textContent = '';
+      return;
+    }
+    if (info.lastError) {
+      aboutUpdateStatus.textContent = 'Check failed';
+    } else if (info.available && info.latestVersion) {
+      aboutUpdateStatus.textContent = `v${info.latestVersion} available`;
+    } else {
+      aboutUpdateStatus.textContent = `Up to date (v${currentManifestVersion})`;
+    }
+  }
+
+  async function runManualUpdateCheck() {
+    if (checkingUpdates) return;
+    checkingUpdates = true;
+    if (btnCheckUpdate) {
+      btnCheckUpdate.disabled = true;
+      btnCheckUpdate.textContent = 'Checking…';
+    }
+    if (btnAboutCheckUpdate) {
+      btnAboutCheckUpdate.disabled = true;
+      btnAboutCheckUpdate.textContent = 'Checking…';
+    }
+    if (aboutUpdateStatus) aboutUpdateStatus.textContent = 'Checking GitHub…';
+    showFeedback('Checking GitHub for updates…');
+
+    const res = await sendMessage({ type: 'CHECK_FOR_UPDATES', force: true });
+    checkingUpdates = false;
+
+    if (btnCheckUpdate) {
+      btnCheckUpdate.disabled = false;
+      btnCheckUpdate.textContent = 'Check updates';
+    }
+    if (btnAboutCheckUpdate) {
+      btnAboutCheckUpdate.disabled = false;
+      btnAboutCheckUpdate.textContent = 'Check for updates';
+    }
+
+    if (res && res.state) {
+      render(res.state);
+    }
+
+    if (!res || !res.ok) {
+      const errMsg = (res && res.error) || 'Could not reach GitHub releases.';
+      if (aboutUpdateStatus) aboutUpdateStatus.textContent = 'Check failed';
+      showFeedback(errMsg);
+      return;
+    }
+
+    const info = res.updateInfo;
+    if (info && info.available && info.latestVersion) {
+      if (aboutUpdateStatus) aboutUpdateStatus.textContent = `v${info.latestVersion} available`;
+      showFeedback(`Update available: PurePlay v${info.latestVersion}!`);
+      if (info.dismissedVersion === info.latestVersion) {
+        renderUpdateBanner({ ...res.state, updateInfo: { ...info, dismissedVersion: '' } });
+      }
+    } else {
+      if (aboutUpdateStatus) aboutUpdateStatus.textContent = `Up to date (v${currentManifestVersion})`;
+      showFeedback(`You're up to date (PurePlay v${currentManifestVersion}).`);
+    }
+  }
+
   function render(state) {
     if (!state) return;
     activeState = state;
     const enabled = state.enabled !== false;
 
     applyTheme(state.themeMode || 'auto');
+    renderUpdateBanner(state);
+    renderAboutUpdateStatus(state);
 
     toggleEnabled.checked = enabled;
     toggleStrip.checked = state.stripPlayerAds !== false;
@@ -455,6 +591,7 @@
   }
 
   async function saveSettings(partial) {
+    lastLocalSaveAt = Date.now();
     const res = await sendMessage({
       type: 'UPDATE_SETTINGS',
       settings: partial
@@ -561,11 +698,28 @@
     });
   }
 
+  if (btnCheckUpdate) {
+    btnCheckUpdate.addEventListener('click', runManualUpdateCheck);
+  }
+  if (btnAboutCheckUpdate) {
+    btnAboutCheckUpdate.addEventListener('click', runManualUpdateCheck);
+  }
+  if (toggleUpdateChecks) {
+    toggleUpdateChecks.addEventListener('change', () => {
+      saveSettings({ updateChecksEnabled: toggleUpdateChecks.checked });
+    });
+  }
+
   chrome.storage.onChanged.addListener((_changes, areaName) => {
     if (areaName !== 'local') return;
-    sendMessage({ type: 'GET_STATE' }).then((res) => {
-      if (res && res.state) render(res.state);
-    });
+    if (Date.now() - lastLocalSaveAt < 180) return;
+    if (storageSyncTimer) clearTimeout(storageSyncTimer);
+    storageSyncTimer = setTimeout(() => {
+      storageSyncTimer = null;
+      sendMessage({ type: 'GET_STATE' }).then((res) => {
+        if (res && res.state) render(res.state);
+      });
+    }, 80);
   });
 
   buildSponsorCategoryRows();
